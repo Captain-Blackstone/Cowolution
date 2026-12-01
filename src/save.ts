@@ -17,6 +17,7 @@ import type { SequenceRecord } from './ui/SequencingRecords';
 import type { StillbornGuess } from './ui/StillbornTab';
 import type { RoosterState } from './objects/Rooster';
 import type { Difficulty } from './difficulty';
+import type { SavedGrave } from './objects/Graves';
 
 /** Bump when the format changes in a way older saves can't be read. */
 export const SAVE_VERSION = 4; // 2: the calendar runs 3× faster; 3: the books are kept per month; 4: monthly rent (older saves are converted on load)
@@ -70,6 +71,8 @@ export interface SaveData {
   readonly workers: { id: number; name: string; keepsRecords: boolean; feeds?: boolean; x: number; y: number }[];
   /** Auto-feeding: the spots that always have to have hay (missing in older saves). */
   readonly feedSpots?: { x: number; y: number }[];
+  /** Graves on the field (missing in older saves: none). */
+  readonly graves?: SavedGrave[];
   readonly analyst: string | null;
   readonly sequencer: { queue: Sample[]; progressMs: number };
   readonly sequenceRecords: SequenceRecord[];

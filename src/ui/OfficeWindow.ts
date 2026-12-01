@@ -10,7 +10,7 @@ import { isTextEntry, keepKeyInWindow } from './keys';
 export type OfficeTab = 'stillborns' | 'assoc';
 
 const TABS: { key: OfficeTab; label: string }[] = [
-  { key: 'stillborns', label: L('Stillborns', 'Мертворождённые') },
+  { key: 'stillborns', label: L('Stillborns', 'Выкидыши') },
   { key: 'assoc', label: L('Associations', 'Ассоциации') },
 ];
 
@@ -78,7 +78,7 @@ export class OfficeWindow {
           <p><b>Кабинет заколочен.</b> Наймите сюда <b>аналитика</b>. Он сопоставит результаты секвенирования
             с тем, что вы видите на ферме:</p>
           <ul>
-            <li><b>Мертворождённые</b>: какая позиция ДНК может быть виновата в каждом мертворождённом телёнке;</li>
+            <li><b>Выкидыши</b>: какая позиция ДНК может быть виновата в каждом выкидыше;</li>
             <li><b>Ассоциации</b>: графики каждого признака против нуклеотидов во всех позициях;</li>
           </ul>
           <p>${count(ANALYST_SALARY, '', '', 'монета', 'монеты', 'монет')} в месяц, вместе с зарплатой работников. Одного достаточно.</p>

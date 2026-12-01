@@ -2,7 +2,7 @@ import { gradeText } from '../meatGrade';
 import { L, RU, plural, count } from '../lang';
 import { clayText, startClayDom, startClayTips, type ClayText } from '../ui/clayText';
 import { startClaySelects } from '../ui/claySelect';
-import { FEW_ANIMALS, FEW_ANIMALS_TIP, MANY_BULLS, MANY_BULLS_TIP, type UrgentTip } from '../roosterTips';
+import { BIG_HERD, BIG_HERD_TIP, COSTLY_STAFF_TIP, FEW_ANIMALS, FEW_ANIMALS_TIP, MANY_BULLS, MANY_BULLS_TIP, type UrgentTip } from '../roosterTips';
 import { HOTKEYS } from '../hotkeys';
 import { currentDesign } from '../art';
 import { ClayBirch, hasClayBirches } from '../objects/ClayBirch';
@@ -104,6 +104,7 @@ import type { AnimalOffer } from '../ui/AnimalsTab';
 import type { WorkerNotes } from '../ui/Notebook';
 import { HelpPictures } from '../ui/helpPictures';
 import { setFarmCovered } from '../renderThrottle';
+import { Graves, type DeathCause } from '../objects/Graves';
 import { Showdown } from '../ui/Showdown';
 import { contenderOf, judge, overallGoodness, type Contender } from '../finale';
 import { makeDemoHerd, type DemoLessons } from '../tutorial/demoHerd';
@@ -247,6 +248,8 @@ export class GameScene extends Phaser.Scene {
   private rentNotice!: RentNotice;
   /** Fences drawn inside the pasture, and the fence tool's state. */
   private fences!: Fences;
+  /** Graves where animals died of hunger or old age (for a few days). */
+  private graves!: Graves;
   private fenceMode = false;
   private fenceStart: { x: number; y: number } | null = null;
   private foodPiles: FoodPile[] = [];
@@ -306,6 +309,10 @@ export class GameScene extends Phaser.Scene {
   private rooster: Rooster | null = null;
   /** CSS cursor showing the axe, used in slaughter mode. */
   private axeCursor = 'crosshair';
+  /** The hay stack as the cursor while putting down hay. */
+  private hayCursor = 'crosshair';
+  /** A hammer as the cursor while building fences. */
+  private hammerCursor = 'crosshair';
   private tutorialMode = false;
   /** The tutorial part started from the menu. */
   private tutorialPart: TutorialPart = 'genetics';
@@ -403,6 +410,12 @@ export class GameScene extends Phaser.Scene {
 
     this.bottles = this.add.group();
     this.fences = new Fences(this, this.pastureArea);
+    this.graves = new Graves(this, {
+      dayMs: DAY_LENGTH_MS,
+      dateOf: (t) => formatDate(dateAt(t)),
+      canInspect: () => !this.toolActive && !this.slaughterMode,
+      noteDepth: HUD_DEPTH - 2,
+    });
     this.corral = new Corral(this, CORRAL);
     this.sequencer = new Sequencer(
       this,
@@ -464,6 +477,10 @@ export class GameScene extends Phaser.Scene {
     // the cursor's hot spot: the cleaver's blade (painted art: near its top right; the drawn axe: as before)
     const hot = this.textures.get('axe-cursor').getSourceImage() instanceof HTMLImageElement ? [28, 9] : [Math.round(20 * CURSOR_SCALE), Math.round(11 * CURSOR_SCALE)];
     this.axeCursor = `url(${textureDataUrl(this, 'axe-cursor')}) ${hot[0]} ${hot[1]}, crosshair`;
+    this.hayCursor = this.makeHayCursor();
+    // the user's hammer pictures (mockups/hammer/cut_hammer.py); hot spot: the striking face, the round end on the left
+    const hammerHot = currentDesign() === 'clay' ? '4 15' : '2 14';
+    this.hammerCursor = this.textures.exists('hammer-cursor') ? `url(${textureDataUrl(this, 'hammer-cursor')}) ${hammerHot}, crosshair` : 'crosshair';
     this.input.mouse?.disableContextMenu(); // right-click sells in the market (and cancels tools)
     startClayDom(this); // the windows' white words in clay letters
     startClayTips(); // the windows' hover notes as felt labels
@@ -800,8 +817,7 @@ export class GameScene extends Phaser.Scene {
     });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
       if (!this.fenceStart) return;
-      const end = this.fences.snap(p.worldX, p.worldY);
-      this.fences.showPreview({ x1: this.fenceStart.x, y1: this.fenceStart.y, x2: end.x, y2: end.y });
+      this.fences.showPreview(this.fences.fit(this.fenceStart, this.fences.snap(p.worldX, p.worldY)));
     });
     const finishFence = (p: Phaser.Input.Pointer) => {
       const start = this.fenceStart;
@@ -812,8 +828,8 @@ export class GameScene extends Phaser.Scene {
         this.fences.removeNear(p.worldX, p.worldY);
         return;
       }
-      const end = this.fences.snap(p.worldX, p.worldY);
-      this.fences.add(start.x, start.y, end.x, end.y);
+      const f = this.fences.fit(start, this.fences.snap(p.worldX, p.worldY));
+      this.fences.add(f.x1, f.y1, f.x2, f.y2);
     };
     // Releasing outside the game area counts too (the end is clamped into the pasture).
     this.input.on('pointerup', finishFence);
@@ -868,6 +884,10 @@ export class GameScene extends Phaser.Scene {
         if (dateAt(this.gameTime).year >= 2 && alive.length < FEW_ANIMALS) tips.push({ id: 'fewAnimals', text: FEW_ANIMALS_TIP });
         // more than MANY_BULLS bulls (calves included)
         if (alive.filter((a) => a.sex === 'male').length > MANY_BULLS) tips.push({ id: 'manyBulls', text: MANY_BULLS_TIP });
+        // a milk collector and/or the data analyst, with fewer than FEW_ANIMALS animals
+        if ((this.workers.length > 0 || this.analyst !== null) && alive.length < FEW_ANIMALS) tips.push({ id: 'costlyStaff', text: COSTLY_STAFF_TIP });
+        // more than BIG_HERD animals
+        if (alive.length > BIG_HERD) tips.push({ id: 'bigHerd', text: BIG_HERD_TIP });
         return tips;
       },
     );
@@ -1014,6 +1034,7 @@ export class GameScene extends Phaser.Scene {
       offers: this.offers,
       workers: this.workers.map((w) => ({ id: w.id, name: w.workerName, keepsRecords: w.keepsRecords, feeds: w.feeds, x: w.x, y: w.y })),
       feedSpots: this.feedSpots.map((s) => ({ x: s.x, y: s.y })),
+      graves: this.graves.saved,
       analyst: this.analyst?.name ?? null,
       sequencer: this.sequencer.saved,
       sequenceRecords: this.sequenceRecords,
@@ -1089,6 +1110,7 @@ export class GameScene extends Phaser.Scene {
     s.guesses.forEach((guess, i) => this.geneGuesses.set(i, guess));
     this.guessDrafts.import(s.guessDrafts ?? []);
     for (const spot of s.feedSpots ?? []) this.feedSpots.push({ id: this.nextSpotId++, x: spot.x, y: spot.y });
+    for (const g of s.graves ?? []) this.graves.add(g);
     // (games saved before predictions were removed still carry them)
     this.crossings.push(...s.crossings.map(({ prediction, ...c }) => ({ ...c })));
     this.officeStillborns.import(s.stillbornGuesses ?? []);
@@ -1131,6 +1153,7 @@ export class GameScene extends Phaser.Scene {
   update(_time: number, delta: number): void {
     const dt = delta * clock.scale;
     this.gameTime += dt;
+    this.graves.update(this.gameTime);
     this.sequencer.tick(dt);
     this.rooster?.update(delta);
     this.updateCalendar();
@@ -1958,8 +1981,8 @@ export class GameScene extends Phaser.Scene {
           `Нужно ${coins(info.amount)}, у вас ${this.coins} · до потери фермы ${countdown(this.rentGraceMs())}`,
         ),
         L(
-          'Paid automatically as soon as you have the coins — sell milk, meat or animals. Click for details.',
-          'Спишется сама, как только появятся монеты, — продайте молоко, мясо или животных. Нажмите, чтобы узнать больше.',
+          'Paid automatically as soon as you have the coins — sell milk, meat or animals.',
+          'Продайте молоко, мясо или животных — аренда спишется сама.',
         ),
       );
     } else if (info.inDays <= 7 && this.coins < info.amount) {
@@ -1970,7 +1993,7 @@ export class GameScene extends Phaser.Scene {
           `${info.amount} coins due on ${info.due} (in ${info.inDays} day${info.inDays === 1 ? '' : 's'}) — you have ${this.coins}`,
           `${info.due} нужно ${coins(info.amount)} (через ${count(info.inDays, '', '', 'день', 'дня', 'дней')}), у вас ${this.coins}`,
         ),
-        L('Sell milk, meat or animals before the 1st. Click for details.', 'Продайте молоко, мясо или животных до 1-го числа. Нажмите, чтобы узнать больше.'),
+        L('Sell milk, meat or animals before the 1st.', 'Продайте молоко, мясо или животных до 1-го числа.'),
       );
     } else {
       this.rentNotice.hide();
@@ -2794,7 +2817,7 @@ export class GameScene extends Phaser.Scene {
   private describeCrossing(c: Crossing): string {
     const parents = `${this.displayName(c.mother)} × ${this.displayName(c.father)}`;
     let outcome: string;
-    if (c.stillborn) outcome = `${c.stillborn === 'female' ? '♀' : '♂'} ${L('stillborn calf', 'мертворождённый телёнок')}`;
+    if (c.stillborn) outcome = `${c.stillborn === 'female' ? '♀' : '♂'} ${L('stillborn calf', 'выкидыш')}`;
     else if (c.calf === null) outcome = L('expecting a calf', 'ждёт телёнка');
     else {
       const calf = this.animals.find((a) => a.id === c.calf);
@@ -2940,7 +2963,7 @@ export class GameScene extends Phaser.Scene {
       const shown = calves.length > 4 ? `${calves.slice(0, 4).join(', ')}, …` : calves.join(', ');
       const parts = [];
       if (calves.length) parts.push(`${calves.length} (${shown})`);
-      if (stillborn) parts.push(L(`${stillborn} stillborn`, `${stillborn} ${plural(stillborn, 'мертворождённый', 'мертворождённых', 'мертворождённых')}`));
+      if (stillborn) parts.push(L(`${stillborn} stillborn`, `${stillborn} ${plural(stillborn, 'выкидыш', 'выкидыша', 'выкидышей')}`));
       out.push({ label: L('Calves', 'Телята'), text: parts.join(' + ') });
     }
     return out;
@@ -2979,6 +3002,7 @@ export class GameScene extends Phaser.Scene {
         onStarved: (a) => this.starve(a),
         onOldAge: (a) => {
           this.floatText(a.x, a.y - a.displayHeight - 8, L(`${a.label} died of old age`, `${a.label} ${ruSex(a, 'умерла', 'умер')} от старости`), '#f5f0e4', 16);
+          this.leaveGrave(a, 'oldAge');
           this.removeAnimal(a);
         },
         findFood: (a) => this.nearestFood(a),
@@ -2986,7 +3010,7 @@ export class GameScene extends Phaser.Scene {
       },
     });
     animal.setInteractive({ useHandCursor: true, draggable: true });
-    if (this.slaughterMode && animal.input) animal.input.cursor = this.axeCursor;
+    if (animal.input && (this.slaughterMode || this.placingFood || this.fenceMode)) animal.input.cursor = this.slaughterMode ? this.axeCursor : this.placingFood ? this.hayCursor : this.hammerCursor;
     // A left press-and-release without moving counts as a tap: opens its menu,
     // or the slaughter confirmation in slaughter mode.
     onTap(animal, () => animal.emit('tap'));
@@ -3060,6 +3084,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.placingFood = food;
     this.hud.setFeedActive(food !== null);
+    this.applyToolCursor();
     this.updateBanner();
     this.feedHint.setVisible(food !== null && this.workers.some((w) => w.feeds));
   }
@@ -3110,7 +3135,7 @@ export class GameScene extends Phaser.Scene {
     this.fenceStart = null;
     this.fences.showPreview(null);
     this.hud.setFenceActive(on);
-    this.input.setDefaultCursor(on ? 'crosshair' : '');
+    this.applyToolCursor();
     this.updateBanner();
   }
 
@@ -3124,19 +3149,25 @@ export class GameScene extends Phaser.Scene {
       this.modeBanner
         .setText(
           L(
-            'Drag across the pasture to build a fence  ·  Click a fence to remove it  ·  Esc when done',
-            'Протяните по пастбищу, чтобы поставить изгородь  ·  ЛКМ по изгороди убирает её  ·  Esc — готово',
+            'Drag to build a fence  ·  Click a fence to remove it  ·  Esc when done',
+            'Протяните, чтобы поставить изгородь  ·  ЛКМ по изгороди убирает её  ·  Esc — готово',
           ),
         )
         .setBackgroundColor('#4a413ddd');
     }
-    // No banner any more (the fence button's hover note says how it works).
-    this.modeBanner.setVisible(false);
+    // Only the fence tool has a banner (it says how to remove a fence); the others' hover notes say how they work.
+    this.modeBanner.setVisible(this.fenceMode);
   }
 
   private starve(a: Animal): void {
     this.floatText(a.x, a.y - a.displayHeight - 8, L(`${a.label} died of hunger`, `${a.label} ${ruSex(a, 'умерла', 'умер')} от голода`), '#faf6ed', 16);
+    this.leaveGrave(a, 'hunger');
     this.removeAnimal(a);
+  }
+
+  /** A grave where an animal died (of hunger or old age), for GRAVE_DAYS game days. */
+  private leaveGrave(a: Animal, cause: DeathCause): void {
+    this.graves.add({ x: a.x, y: a.y, name: a.label, female: a.sex === 'female', cause, diedAt: this.gameTime });
   }
 
   // --- Slaughter ------------------------------------------------------------
@@ -3155,8 +3186,30 @@ export class GameScene extends Phaser.Scene {
     this.hud.setSlaughterActive(on);
     this.updateBanner();
     // Show the axe as the cursor everywhere, including over animals.
-    this.input.setDefaultCursor(on ? this.axeCursor : '');
-    for (const a of this.animals) if (a.input) a.input.cursor = on ? this.axeCursor : 'pointer';
+    this.applyToolCursor();
+  }
+
+  /** The cursor for the tool in use, also over animals: the axe (slaughter), the hay stack (feeding), the hammer (fences). */
+  private applyToolCursor(): void {
+    const tool = this.slaughterMode ? this.axeCursor : this.placingFood ? this.hayCursor : this.fenceMode ? this.hammerCursor : '';
+    const overAnimals = tool || 'pointer';
+    this.input.setDefaultCursor(tool);
+    for (const a of this.animals) if (a.input) a.input.cursor = overAnimals;
+  }
+
+  /** The hay stack picture, cursor-sized (32 px tall), with its hot spot where the hay lands (its middle). */
+  private makeHayCursor(): string {
+    if (!this.textures.exists('food-hay')) return 'crosshair';
+    const img = this.textures.get('food-hay').getSourceImage() as HTMLImageElement | HTMLCanvasElement;
+    const sw = img instanceof HTMLImageElement ? img.naturalWidth : img.width;
+    const sh = img instanceof HTMLImageElement ? img.naturalHeight : img.height;
+    const h = 32;
+    const w = Math.round((sw / sh) * h);
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    c.getContext('2d')!.drawImage(img, 0, 0, w, h);
+    return `url(${c.toDataURL()}) ${Math.round(w / 2)} ${Math.round(h / 2)}, crosshair`;
   }
 
   private slaughter(a: Animal): void {
@@ -3304,7 +3357,7 @@ export class GameScene extends Phaser.Scene {
       this.farmEvents.onBirth(false);
       this.herdStats.countBirth(false);
       this.notebook.refreshHistory();
-      this.floatText(x, y - 40, L(`${mother.label}'s calf was stillborn`, `${mother.label}: телёнок родился мёртвым`), '#faf6ed', 16);
+      this.floatText(x, y - 40, L(`${mother.label}'s calf was stillborn`, `${mother.label}: выкидыш`), '#faf6ed', 16);
       return;
     }
 

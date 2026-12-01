@@ -44,6 +44,10 @@ export function preloadArt(scene: Phaser.Scene, only?: readonly string[]): void 
   }
   // the sequenced animals' ear tag (not in the manifests: made by mockups/ear-tag/make_ear_tag.py, both designs)
   if (!only && !scene.textures.exists('ear-tag')) scene.load.image('ear-tag', `${base}${ART_DIR}/ear-tag.png`);
+  // the grave where an animal died (made by mockups/corpse/make_grave.py, both designs)
+  if (!only && !scene.textures.exists('grave')) scene.load.image('grave', `${base}${ART_DIR}/grave.png`);
+  // the fence tool's cursor (the user's hammer pictures, cut by mockups/hammer/cut_hammer.py)
+  if (!only && !scene.textures.exists('hammer-cursor')) scene.load.image('hammer-cursor', `${base}${ART_DIR}/hammer-cursor.png`);
 }
 
 /** Gives every loaded picture its size in the game (once). */

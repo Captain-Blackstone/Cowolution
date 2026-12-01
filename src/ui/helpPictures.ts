@@ -67,7 +67,7 @@ const ALLELES = {
   white: [L('white', 'белый'), '#ffffff', '#3e3632'],
   notWhite: [L('not white', 'не белый'), '#cbc5b9', '#3e3632'],
   normal: [L('normal', 'обычный'), '#cbc5b9', '#3e3632'],
-  lethal: [L('lethal', 'летальный'), '#7a2e2a', '#faf6ed'],
+  lethal: [L('lethal', 'леталь'), '#7a2e2a', '#faf6ed'],
 };
 export type AlleleId = keyof typeof ALLELES;
 

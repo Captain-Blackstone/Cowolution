@@ -11,7 +11,9 @@ export interface FenceSegment {
 /** How close (px) an animal's feet may come to a fence. */
 const CLEARANCE = 8;
 /** Fence ends snap to borders, other fences or their ends within this distance. */
-const SNAP = 14;
+const SNAP = 20;
+/** A new fence that runs past another fence by up to this much at either end is cut back to meet it there. */
+const OVERSHOOT = 30;
 /** Shorter drags don't build a fence. */
 export const MIN_FENCE_LENGTH = 20;
 
@@ -152,6 +154,27 @@ export class Fences {
     return { x, y };
   }
 
+  /**
+   * A new fence from start to end (both already snapped), with an end that runs a little past another fence cut back to
+   * the crossing, so it meets that fence instead of poking through it (a real crossing, further from the ends, stays).
+   */
+  fit(start: { x: number; y: number }, end: { x: number; y: number }): FenceSegment {
+    const len = Math.hypot(end.x - start.x, end.y - start.y);
+    if (len < MIN_FENCE_LENGTH) return { x1: start.x, y1: start.y, x2: end.x, y2: end.y };
+    let tStart = 0;
+    let tEnd = 1;
+    for (const f of this.segments) {
+      const t = crossingAt(start.x, start.y, end.x, end.y, f);
+      if (t === null) continue;
+      if ((1 - t) * len <= OVERSHOOT && t > tStart) tEnd = Math.min(tEnd, t);
+      else if (t * len <= OVERSHOOT) tStart = Math.max(tStart, t);
+    }
+    const at = (t: number) => ({ x: start.x + (end.x - start.x) * t, y: start.y + (end.y - start.y) * t });
+    const a = at(tStart);
+    const b = at(tEnd);
+    return { x1: a.x, y1: a.y, x2: b.x, y2: b.y };
+  }
+
   add(x1: number, y1: number, x2: number, y2: number): boolean {
     if (Math.hypot(x2 - x1, y2 - y1) < MIN_FENCE_LENGTH) return false;
     this.segments.push({ x1, y1, x2, y2 });
@@ -216,6 +239,19 @@ function closestPointOnSegment(px: number, py: number, f: FenceSegment): { x: nu
 function distanceToSegment(px: number, py: number, f: FenceSegment): number {
   const p = closestPointOnSegment(px, py, f);
   return Math.hypot(px - p.x, py - p.y);
+}
+
+/** Where the line a→b crosses fence f, as a fraction along a→b (0 at a, 1 at b), or null if it doesn't cross it. */
+function crossingAt(ax: number, ay: number, bx: number, by: number, f: FenceSegment): number | null {
+  const rx = bx - ax;
+  const ry = by - ay;
+  const sx = f.x2 - f.x1;
+  const sy = f.y2 - f.y1;
+  const den = rx * sy - ry * sx;
+  if (Math.abs(den) < 1e-9) return null; // parallel
+  const t = ((f.x1 - ax) * sy - (f.y1 - ay) * sx) / den;
+  const u = ((f.x1 - ax) * ry - (f.y1 - ay) * rx) / den;
+  return t > 1e-6 && t < 1 - 1e-6 && u >= -1e-6 && u <= 1 + 1e-6 ? t : null;
 }
 
 function segmentsIntersect(

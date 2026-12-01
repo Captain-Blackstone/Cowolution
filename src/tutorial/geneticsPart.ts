@@ -148,8 +148,8 @@ function inheritanceDemo(p: HelpPictures): { html: string; mount: (el: HTMLEleme
         <div class="tut-inh__pair">${nums}<div class="tut-inh__rows"></div></div>
       </div>
       <div class="tut-inh__bar">
-        <button type="button" class="tut-inh__btn" data-inh="prev">${L('‹ Step', '‹ Шаг')}</button>
-        <button type="button" class="tut-inh__btn" data-inh="next">${L('Step ›', 'Шаг ›')}</button>
+        <button type="button" class="tut-inh__btn" data-inh="prev">${L('‹ Step', '‹ Назад')}</button>
+        <button type="button" class="tut-inh__btn" data-inh="next">${L('Step ›', 'Дальше ›')}</button>
         <button type="button" class="tut-inh__btn tut-inh__again" data-inh="again">${L('New parents', 'Новые родители')}</button>
       </div>
     </div>`;
@@ -217,7 +217,7 @@ function inheritanceDemo(p: HelpPictures): { html: string; mount: (el: HTMLEleme
         '',
         L(
           'Each parent has two chromosomes: one it once got from its mother, one from its father. Press <i>Step ›</i> to see what happens next.',
-          'У каждого родителя две хромосомы: одну он когда-то получил от матери, другую от отца. Нажмите <i>Шаг ›</i>, чтобы увидеть, что будет дальше.',
+          'У каждого родителя две хромосомы: одну он когда-то получил от матери, другую от отца. Нажмите <i>Дальше ›</i>, чтобы увидеть, что произойдёт.',
         ),
         L(
           'Recombination: in each parent the two chromosomes are cut at one random point and swap ends.',
@@ -445,7 +445,7 @@ function sizeDemo(p: HelpPictures): { html: string; mount: (el: HTMLElement) => 
         parts.push(`<line x1="${cx}" x2="${cx}" y1="${top - 3}" y2="${top - 9}" class="tut-qt__pin"/>`);
         parts.push(`<circle cx="${cx}" cy="${top - 15}" r="7" class="tut-qt__badge"/><text x="${cx}" y="${top - 11.5}" class="tut-qt__badgenum">${k + 1}</text>`);
       });
-      const names = L(['The smallest', 'In the middle', 'The biggest'], ['Самое лёгкое', 'Среднее', 'Самое тяжёлое']);
+      const names = L(['The smallest', 'In the middle', 'The biggest'], ['Самая лёгкая особь', 'Средняя особь', 'Самая тяжёлая особь']);
       const card = (a: (typeof herd)[number], k: number) => {
         const luck = a.size - 1 - a.genes;
         const genes = loci
@@ -548,7 +548,7 @@ export function geneticsSteps(p: HelpPictures): TutorialStep[] {
   const calfCoat: Record<string, string> = { black: L('black', 'чёрный'), brown: L('brown', 'бурый'), red: L('red', 'рыжий') };
   const SOLID = L('solid', 'сплошной');
   const PATCHES = L('patches', 'пятнистый');
-  const STILLBORN = L('stillborn', 'мертворождён');
+  const STILLBORN = L('stillborn', 'выкидыш');
   const CARRIER = L('carrier', 'носитель');
   const FREE = L('free', 'свободен');
 
@@ -647,8 +647,8 @@ export function geneticsSteps(p: HelpPictures): TutorialStep[] {
         L(
           `<p class="hp-cap">Neighbouring positions almost always stay on the same piece (<i>linkage</i>): they are split only when the cut ` +
             `falls exactly between them, 1 time in ${NUM_LOCI - 1}. Positions far apart are split much more often.</p>`,
-          `<p class="hp-cap">Аллели в соседних позициях почти всегда остаются вместе при рекомбинации (<i>сцепление</i>): их разделяет только разрез ` +
-            `точно между ними, 1 раз из ${NUM_LOCI - 1}. Далёкие друг от друга позиции разделяются гораздо чаще.</p>`,
+          `<p class="hp-cap">Аллели в соседних позициях почти всегда остаются вместе при рекомбинации (<i>сцепление</i>): их может разделить только разрез ` +
+            `точно между ними, что происходит в 1 случае из ${NUM_LOCI - 1}. Далёкие друг от друга позиции разделяются гораздо чаще.</p>`,
         ),
       mount: inheritance.mount,
     },
@@ -677,7 +677,7 @@ export function geneticsSteps(p: HelpPictures): TutorialStep[] {
           `So, each gene (position) is responsible for one trait (or none) and each allele (${baseText('A')}, ${baseText('T')}, ` +
             `${baseText('G')}, ${baseText('C')}) has its own effect.`,
           `Итак, каждый ген (позиция) отвечает за один признак (или ни за какой), и у каждого аллеля (${baseText('A')}, ${baseText('T')}, ` +
-            `${baseText('G')}, ${baseText('C')}) свой эффект.`,
+            `${baseText('G')}, ${baseText('C')}) есть свой эффект.`,
         ) +
         allelesTable(p),
     },
@@ -693,10 +693,8 @@ export function geneticsSteps(p: HelpPictures): TutorialStep[] {
             'equal: a "black" allele overpowers the other two (is <i>dominant</i>), and "brown" alleles overpower a "red" allele. ' +
             'A "red" allele is overpowered by both "black" and "brown" alleles (is <i>recessive</i>). It means that one "black" ' +
             'allele is always enough for a black coat, while for a red coat both alleles at the position must be "red".</p>',
-          'Масть определяется тремя генами.<p><b>Ген пигмента</b> — один из них, у него четыре аллеля: бурый (2 аллеля), ' +
-            'чёрный (1) и рыжий (1). Аллели неравноправны: «чёрный» подавляет оба других ' +
-            '(он <i>доминантный</i>), «бурый» подавляет «рыжий», а «рыжий» подавляется обоими (он <i>рецессивный</i>). Поэтому ' +
-            'одного «чёрного» аллеля хватает для чёрной масти, а для рыжей оба аллеля должны быть «рыжими».</p>',
+          'Масть определяется тремя генами.<p>Один из них — это <b>ген пигмента</b>, у него четыре аллеля: бурый (2 аллеля), ' +
+            'чёрный (1) и рыжий (1).</p>',
         ) +
         '</div>' +
         `<div class="hp-box tut-small">
@@ -725,9 +723,10 @@ export function geneticsSteps(p: HelpPictures): TutorialStep[] {
           'Есть ещё два гена масти.' +
             '<p><b>Ген пятнистости</b> определяет, будут ли у животного пятна. У него четыре аллеля: 2 «сплошных» и 2 «пятнистых». ' +
             '«Сплошной» аллель доминирует над «пятнистым», поэтому чтобы быть пятнистым, животному нужны два «пятнистых» аллеля.</p>' +
-            '<p><b>Ген белой масти</b> определяет, будет ли животное белым. У него один редкий доминантный аллель, который делает всю ' +
-            'масть белой и полностью маскирует ген пигмента (<i>эпистаз</i>), и три рецессивных не белых аллеля. Поэтому белое ' +
-            'животное может нести чёрный, бурый или рыжий пигмент, никак его не проявляя. Белое животное с пятнами получает чёрные пятна.</p>',
+            '<p><b>Ген белой масти</b> определяет, будет ли животное белым. У него есть один редкий доминантный аллель, который делает всю ' +
+            'шкуру белой и полностью маскирует ген пигмента (<i>эпистаз</i>), и три рецессивных не-белых аллеля. Поэтому белое ' +
+            'животное может иметь «чёрный», «бурый» или «рыжий» аллели, но по цвету его шкуры этого не будет заметно. На пятна ' +
+            'этот ген никак не влияет: на белой корове с двумя аллелями пятнистости будут чёрные пятна.</p>',
         ) +
         patches.html,
       mount: patches.mount,
@@ -743,10 +742,11 @@ export function geneticsSteps(p: HelpPictures): TutorialStep[] {
             'the same position. So only two <i>carriers</i> of the ' +
             'same lethal gene can lose a calf to it: 1 calf in 4. Below, both parents carry one lethal allele at the same position: ' +
             'breed some calves and watch how many are stillborn.',
-          `В геноме ${LETHAL_GENES} ${plural(LETHAL_GENES, 'ген', 'гена', 'генов')} с летальными аллелями. Одна копия безвредна ` +
-            '(<i>носители</i> выглядят здоровыми), но телёнок, получивший летальный аллель одной позиции от обоих родителей, рождается ' +
-            'мёртвым. Так что потерять телёнка могут только два <i>носителя</i> одного гена: 1 телёнок из 4. Ниже оба родителя такие: ' +
-            'выведите телят и посмотрите, сколько родится мёртвыми.',
+          `В геноме ${LETHAL_GENES} ${plural(LETHAL_GENES, 'ген', 'гена', 'генов')} с летальными аллелями. Одна копия такого аллеля ` +
+            'безвредна (<i>носители</i> выглядят здоровыми), но телёнок, получивший по летальному аллелю от каждого родителя, ' +
+            'погибает (выкидыш). Так что потерять телёнка могут только два носителя летального аллеля одного и того же гена: ' +
+            'примерно каждое четвёртое их скрещивание закончится выкидышем. Ниже оба родителя такие: ' +
+            'выведите телят и посмотрите, сколько будет выкидышей.',
         ) +
         '</div>' +
         `<div class="tut-compact">${lethalSquare(p)}</div></div>` +
@@ -762,8 +762,9 @@ export function geneticsSteps(p: HelpPictures): TutorialStep[] {
             'genes work differently: many positions each add a little, and there is no dominance (<i>additive</i> traits). At such a position each allele has ' +
             'its own effect, and every copy counts, i.e. two copies of a good allele add twice as much as one.',
           `Гены удойности ${icon('cat-milkrate')}, жирности молока ${icon('cat-fat')}, веса тела ${icon('cat-size')} и качества мяса ${icon('cat-meat')} ` +
-            'устроены иначе: на признак влияет несколько генов, каждый с малым эффектом, без доминирования (<i>количественные</i> признаки). В каждом гене у каждого ' +
-            'аллеля свой эффект, хороший или плохой. Важно и их количество: две копии хорошего аллеля добавляют вдвое больше, чем одна.',
+            'устроены иначе: на признак влияет несколько генов, каждый с малым эффектом, без доминирования (<i>количественные</i> признаки). В таких генах у каждого ' +
+            'аллеля свой эффект, хороший или плохой. Важно и их количество: две копии хорошего аллеля приводят к вдвое лучшим ' +
+            'результатам, чем одна.',
         ) +
         copiesBars(false, true) +
         L(
@@ -771,9 +772,9 @@ export function geneticsSteps(p: HelpPictures): TutorialStep[] {
             'inherit the genes, not the luck. The trait\'s heritability is how much of the differences between animals comes ' +
             `from the genes vs randomness: about ${pct(HERITABILITY.bodySize)} for size, ${pct(HERITABILITY.milkQuality)} ` +
             `for milk fat, only ${pct(HERITABILITY.milkInterval)} for milk rate.</p>`,
-          '<p>То, что вы видите в количественном признаке, — это гены + случайность (как животное растили, как кормили телёнком…). ' +
-            'Телята наследуют гены, но не случайность. Наследуемость признака — это доля различий между животными, которая объясняется ' +
-            `генами, а не случайностью: около ${pct(HERITABILITY.bodySize)} для веса тела, ${pct(HERITABILITY.milkQuality)} ` +
+          '<p>Значение количественного признака зависит от генов и случайных факторов среды (как животное растили, как кормили ' +
+            'телёнком…). Телята наследуют гены, но не случайность. Наследуемость признака — это то, насколько различия между ' +
+            `животными объясняются генами, а не случайностью: около ${pct(HERITABILITY.bodySize)} для веса тела, ${pct(HERITABILITY.milkQuality)} ` +
             `для жирности молока и всего ${pct(HERITABILITY.milkInterval)} для удойности.</p>`,
         ) +
         luckBars([L('Cow #1', 'Корова №1'), L('Cow #2 (same genes)', 'Корова №2 (те же гены)')]),
@@ -785,7 +786,7 @@ export function geneticsSteps(p: HelpPictures): TutorialStep[] {
         L(
           'Here you can see a simulation with 3 genes determining body size, each with their own effect. Most animals end up ' +
             'near average; best animals have good alleles and are lucky.',
-          'Это симуляция, в которой вес тела определяют 3 гена, у каждого свой эффект. Большинство коров получаются близкими ' +
+          'Для примера представим, что вес тела определяют 3 гена, у каждого свой эффект. Большинство коров получаются близкими ' +
             'к среднему; у лучших и аллели хорошие, и везение на их стороне.',
         ) +
         sizes.html,

@@ -37,7 +37,7 @@ const SORTS: { key: SortKey; label: string }[] = [
   { key: 'fat', label: L('Fat', 'Жирность') },
   { key: 'milk', label: L('Milks', 'Надой') },
   { key: 'meat', label: L('Meat', 'Мясо') },
-  { key: 'stillborn', label: L('% stillborn', '% мертворожд.') },
+  { key: 'stillborn', label: L('% stillborn', '% выкидышей') },
   { key: 'manual', label: L('My order', 'Мой порядок') },
 ];
 
@@ -47,7 +47,7 @@ const MEASURE_COLS: { key: MeasureKey; label: string; head: string; tip: string 
   { key: 'fat', label: L('Milk fat', 'Жирность молока'), head: L('Fat', 'Жирн.'), tip: L("Average milk fat, from a record-keeping worker's notes", 'Средняя жирность молока, по записям учётчика') },
   { key: 'milk', label: L('Milking rate', 'Удойность'), head: L('Milks', 'Надой'), tip: L("How often she gives a carton (h = hours, d = days), from a record-keeping worker's notes", 'Как часто она даёт упаковку с молоком (ч = часы, д = дни), по записям учётчика') },
   { key: 'meat', label: L('Meat class', 'Класс мяса'), head: L('Meat', 'Мясо'), tip: L('Meat class (marbling), seen when the animal was slaughtered', 'Класс мяса (мраморность), известен после забоя') },
-  { key: 'stillborn', label: L('% stillborn', '% мертворождённых'), head: L('Still%', 'Мёртв.%'), tip: L('Share of its calves born dead (stillborn of all calves born), from the breeding history', 'Доля мертворождённых телят среди всех его телят, по истории скрещиваний') },
+  { key: 'stillborn', label: L('% stillborn', '% выкидышей'), head: L('Still%', 'Выкид.%'), tip: L('Share of its calves born dead (stillborn of all calves born), from the breeding history', 'Доля выкидышей среди всех его телят, по истории скрещиваний') },
 ];
 
 /** Tooltips on the sort options. */
@@ -55,7 +55,7 @@ const SORT_TIPS: Partial<Record<SortKey, string>> = {
   fat: L('Richest milk first (from a record-keeping worker\'s notes)', 'Сначала самое жирное молоко (по записям учётчика)'),
   milk: L('Milks most often first (from a record-keeping worker\'s notes)', 'Сначала те, кто доится чаще всех (по записям учётчика)'),
   meat: L('Best meat first (animals slaughtered)', 'Сначала лучшее мясо (забитые животные)'),
-  stillborn: L('Most stillborn calves first (share of its calves born dead)', 'Сначала больше всего мертворождённых телят (их доля)'),
+  stillborn: L('Most stillborn calves first (share of its calves born dead)', 'Сначала больше всего выкидышей (их доля)'),
   manual: L('Your own order: drag a row by its ⠿ grip to move it', 'Ваш порядок: перетащите строку за ⠿, чтобы её сдвинуть'),
 };
 

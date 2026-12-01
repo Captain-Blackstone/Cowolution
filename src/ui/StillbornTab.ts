@@ -142,7 +142,7 @@ export class StillbornTab {
             (office
               ? 'show up here, with a table lining up the parents\' DNA to work out which position is to blame.</p>'
               : 'show up here. The analyst\'s office works out which DNA position is to blame.</p>'),
-          '<p class="still__intro">Мертворождённых телят пока нет. Когда телёнок родится мёртвым, его родители и все их скрещивания ' +
+          '<p class="still__intro">Выкидышей пока нет. Когда у коровы случится выкидыш, эта пара и все её скрещивания ' +
             (office
               ? 'появятся здесь — с таблицей, где ДНК родителей выстроена рядом, чтобы найти виновную позицию.</p>'
               : 'появятся здесь. Какая позиция ДНК виновата, выясняют в кабинете аналитика.</p>'),
@@ -159,7 +159,7 @@ export class StillbornTab {
         const items = p.crossings
           .map((c) => {
             const when = c.day ? `<span class="still__day">${dateOf(c.day)}</span> ` : '';
-            if (c.stillborn) return `<li class="is-dead">${when}${c.stillborn === 'female' ? '♀' : '♂'} ${L('stillborn', 'мертворождён')}</li>`;
+            if (c.stillborn) return `<li class="is-dead">${when}${c.stillborn === 'female' ? '♀' : '♂'} ${L('stillborn', 'выкидыш')}</li>`;
             if (c.calf !== null) return `<li class="is-alive">${when}${esc(name(c.calf))}</li>`;
             return `<li class="is-expecting">${when}${L('expecting…', 'ожидается…')}</li>`;
           })
@@ -168,7 +168,7 @@ export class StillbornTab {
           `<div class="still__pair"><b>${esc(name(p.mother))} × ${esc(name(p.father))}</b> ` +
           `<span class="still__count">${L(
             `${dead} stillborn, ${born} born alive${expecting ? `, ${expecting} on the way` : ''}`,
-            `мертворождённых: ${dead}, живых: ${born}${expecting ? `, ожидается: ${expecting}` : ''}`,
+            `выкидышей: ${dead}, живых: ${born}${expecting ? `, ожидается: ${expecting}` : ''}`,
           )}</span>` +
           `<ul>${items}</ul></div>`
         );
@@ -179,7 +179,7 @@ export class StillbornTab {
       L(
         '<p class="still__intro">A calf is born dead when it gets the <b>same lethal base from both parents</b> at one ' +
           'position. So both parents carry that base there — once each.</p>',
-        '<p class="still__intro">Телёнок рождается мёртвым, когда получает <b>один и тот же летальный нуклеотид от обоих родителей</b> в одной ' +
+        '<p class="still__intro">Выкидыш случается, когда телёнок получает <b>один и тот же летальный нуклеотид от обоих родителей</b> в одной ' +
           'позиции. Значит, оба родителя несут там этот нуклеотид — по одной копии.</p>',
       ) + `<h4>${L('Crossings', 'Скрещивания')}</h4>${list}`;
     // The notebook keeps the crossings; the analysis is done in the analyst's office.
@@ -190,7 +190,7 @@ export class StillbornTab {
           '<p class="still__intro">To find <b>which position</b> is to blame, ask your analyst: ' +
             "<b>Analyst's office → Stillborns</b> (<kbd>A</kbd>).</p>",
           '<p class="still__intro">Чтобы узнать, <b>какая позиция</b> виновата, спросите аналитика: ' +
-            '<b>Кабинет аналитика → Мертворождённые</b> (<kbd>A</kbd>).</p>',
+            '<b>Кабинет аналитика → Выкидыши</b> (<kbd>A</kbd>).</p>',
         );
       return;
     }

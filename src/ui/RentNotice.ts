@@ -3,6 +3,8 @@ import { GAME_HEIGHT, GAME_WIDTH, HUD_DEPTH } from '../config';
 
 const W = 480;
 const H = 74;
+/** The widest a line of text may be: the paper (440) less a margin on each side. */
+const TEXT_W = 410;
 const SERIF = 'Georgia, "Times New Roman", serif';
 const BRICK = '#a64232';
 const INK = '#3a2a22';
@@ -59,6 +61,8 @@ export class RentNotice {
       this.title.setText(title).setColor(overdue ? BRICK : '#7a4a2c');
       this.line.setText(line);
       this.small.setText(small);
+      // a line too long for the paper is shrunk to fit it, never left running over its edges
+      for (const t of [this.title, this.line, this.small]) t.setScale(Math.min(1, TEXT_W / Math.max(1, t.width)));
     }
     this.box.setVisible(true);
     if (overdue && !this.swing) {

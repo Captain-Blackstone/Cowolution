@@ -108,7 +108,7 @@ export class WorkersTab implements MarketPage {
       L('Data analyst', 'Аналитик'),
       L(
         `Works in the analyst's office by the DNA lab: stillborn analysis and association plots. ${ANALYST_SALARY} coins a month. One is enough.`,
-        `Работает в кабинете аналитика у ДНК-лаборатории: разбор мертворождений и графики ассоциаций. ${ANALYST_SALARY} ${plural(ANALYST_SALARY, 'монета', 'монеты', 'монет')} в месяц. Хватит одного.`,
+        `Работает в кабинете аналитика у ДНК-лаборатории: разбор выкидышей и графики ассоциаций. ${ANALYST_SALARY} ${plural(ANALYST_SALARY, 'монета', 'монеты', 'монет')} в месяц. Хватит одного.`,
       ),
       () => this.doHireAnalyst(),
       0xd4d3c9,

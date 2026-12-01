@@ -141,7 +141,7 @@ export function guessingSteps(host: GuessingHost, pics: HelpPictures): TutorialS
             'Three examples follow: a coat color, a lethal gene and an additive trait. Each ends with a guess ' +
             'written in your notebook.',
           `Предыдущий владелец фермы оставил записи: ${herdSize} ${plural(herdSize, 'животное', 'животных', 'животных')}, ` +
-            'все полностью секвенированы, и всю историю скрещиваний, включая мертворождённых телят. ' +
+            'все полностью секвенированы, и всю историю скрещиваний, включая выкидыши. ' +
             'Дальше три примера: масть, летальный ген и количественный признак. Каждый заканчивается догадкой ' +
             'в вашем блокноте.',
         ),
@@ -276,7 +276,7 @@ export function guessingSteps(host: GuessingHost, pics: HelpPictures): TutorialS
               : tr(
                   'Hire the data analyst. They allow you to use two new tabs: the Stillborns analysis and the Associations. ' +
                     '(Paid monthly, like the milk collectors. You can also hire one at Market → Workers.)',
-                  'Наймите аналитика. С ним откроются две новые вкладки: «Мертворождённые» и «Ассоциации». ' +
+                  'Наймите аналитика. С ним откроются две новые вкладки: «Выкидыши» и «Ассоциации». ' +
                     '(Платить ему нужно каждый месяц, как дояркам. Нанять аналитика можно и в «Рынок → Работники».)',
                 ),
       target: () => (rec().isOpen ? rec().find('.seqres__close') : !off().isOpen ? officeTarget() : off().find('[data-action="hire"]')),
@@ -284,13 +284,13 @@ export function guessingSteps(host: GuessingHost, pics: HelpPictures): TutorialS
     },
     // --- Example 2: a lethal gene ---
     {
-      title: tr('Example 2: stillborn calves', 'Пример 2: мертворождённые телята'),
+      title: tr('Example 2: stillborn calves', 'Пример 2: выкидыши'),
       text: () =>
         host.market.isOpen
           ? tr('Close the market.', 'Закройте рынок.')
           : !off().isOpen
             ? openOffice
-            : tr('Open the office\'s Stillborns tab.', 'Откройте в кабинете вкладку «Мертворождённые».'),
+            : tr('Open the office\'s Stillborns tab.', 'Откройте в кабинете вкладку «Выкидыши».'),
       target: () => (host.market.isOpen ? host.market.bounds('close') : !off().isOpen ? officeTarget() : off().find('[data-tab="stillborns"]')),
       done: () => off().isOpen && off().state.tab === 'stillborns',
     },
@@ -304,7 +304,7 @@ export function guessingSteps(host: GuessingHost, pics: HelpPictures): TutorialS
           `${icon('notebook')} keeps this list too.) The analyst's table below lines up each pair's DNA: the mother's alleles above the father's, ` +
           'position by position (? — not sequenced). The rows at the bottom count the animals born alive that carry two ' +
           'copies of an allele at that position. A lethal allele never shows up in two copies in a living animal.',
-        'Здесь все пары, у которых был мертворождённый телёнок, со всеми их скрещиваниями. Телёнок гибнет, если получил ' +
+        'Здесь все пары, у которых был выкидыш, со всеми их скрещиваниями. Телёнок гибнет, если получил ' +
           'один и тот же летальный аллель от обоих родителей; это значит, что в этой позиции оба родителя несут этот аллель, по ' +
           `одному разу. (Этот список есть и в ${icon('notebook')}.) Таблица аналитика ниже выстраивает ДНК каждой пары: аллели матери ` +
           'над аллелями отца, позиция за позицией (? — не секвенировано). Строки внизу считают живорождённых животных ' +
@@ -330,7 +330,7 @@ export function guessingSteps(host: GuessingHost, pics: HelpPictures): TutorialS
                 '(ни у одного живого животного нет двух его копий). Наведите на столбец, чтобы проследить его вниз. ' +
                 'Нажмите ЛКМ на его ячейку в строке пары, затем нажмите «→ Догадки» рядом с этим аллелем в столбце «Ваша догадка».',
             )
-          : tr('Open the office\'s Stillborns tab again.', 'Снова откройте в кабинете вкладку «Мертворождённые».')) +
+          : tr('Open the office\'s Stillborns tab again.', 'Снова откройте в кабинете вкладку «Выкидыши».')) +
         (since() > 30
           ? `<div class="tut-note">${tr(`Hint: position ${pos(L().lethal.locus)}.`, `Подсказка: позиция ${pos(L().lethal.locus)}.`)}</div>`
           : ''),

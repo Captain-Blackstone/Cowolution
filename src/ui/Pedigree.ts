@@ -244,7 +244,7 @@ export function renderPedigree(
         c.outcome === 'expecting'
           ? L('expecting…', 'ожидается…')
           : c.outcome === 'stillborn'
-            ? `${c.stillbornSex === 'female' ? '♀' : '♂'} ${L('stillborn', 'мертворожд.')}`
+            ? `${c.stillbornSex === 'female' ? '♀' : '♂'} ${L('stillborn', 'выкидыш')}`
             : L('no calf', 'нет телёнка');
       html += `<g class="pedigree__node is-placeholder is-${c.outcome}" data-node="${n.key}" transform="translate(${n.x},${n.y})">
         <rect width="${NODE_W}" height="${NODE_H}" rx="8"/>

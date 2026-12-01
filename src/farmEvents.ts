@@ -820,12 +820,12 @@ export class FarmEvents {
               `Ministry pays <b>${bonus} coins</b> for every healthy calf born. Stillbirths, however, mean ` +
               `<b>${fine} coins</b> of very sad paperwork.`,
             'Официальная перепись коров не сошлась. Чтобы подправить цифры, ' +
-              `министерство платит <b>${coinsRu(bonus)}</b> за каждого здорового телёнка. Зато каждое мертворождение — это ` +
+              `министерство платит <b>${coinsRu(bonus)}</b> за каждого здорового телёнка. Зато каждый выкидыш — это ` +
               `<b>${coinsRu(fine)}</b> очень грустной бумажной волокиты.`,
           ),
           goal: L(
             `For a whole year: +${bonus} coins per live calf, −${fine} per stillborn calf.`,
-            `Целый год: +${coinsRu(bonus)} за живого телёнка, −${coinsRu(fine)} за мертворождённого.`,
+            `Целый год: +${coinsRu(bonus)} за живого телёнка, −${coinsRu(fine)} за выкидыш.`,
           ),
           reward: L(`${bonus} coins per calf`, `${coinsRu(bonus)} за телёнка`),
           endDay: until(EVENT_DAYS),
@@ -835,7 +835,7 @@ export class FarmEvents {
             ev.notes.push(
               alive
                 ? L(`Healthy calf: +${bonus} coins`, `Здоровый телёнок: +${coinsRu(bonus)}`)
-                : L(`Stillborn calf: −${fine} coins of paperwork`, `Мертворождённый телёнок: −${coinsRu(fine)} на бумажную волокиту`),
+                : L(`Stillborn calf: −${fine} coins of paperwork`, `Выкидыш: −${coinsRu(fine)} на бумажную волокиту`),
             );
             this.host.pay(amount);
             this.host.report(

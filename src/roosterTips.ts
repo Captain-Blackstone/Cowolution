@@ -14,7 +14,7 @@ export const ROOSTER_TIPS: readonly string[] = [
   L('Examining your storage before selling will help you understand which cows are worth breeding without paying for record-keeping.', 'Загляните на склад перед продажей — так вы поймёте, каких коров стоит разводить, не платя за ведение записей.'),
   L('Give your cows descriptive names. It helps a lot with navigating your herd.', 'Давайте коровам говорящие имена. Так гораздо проще ориентироваться в стаде.'),
   L('In some ways it is more important to know the genes of your bulls than of your cows. A single bull with great genes can spread them throughout your whole herd.', 'В каком-то смысле гены быков знать важнее, чем гены коров. Один бык с отличными генами может разнести их по всему стаду.'),
-  L('If you can, try to avoid inbreeding. Gene guessing is easier when there is more genetic variation. Besides, inbred lines with lethal alleles produce more stillborn calves.', 'По возможности избегайте инбридинга. Гены угадывать проще, когда генетическое разнообразие больше. К тому же инбредные линии с летальными аллелями дают больше мертворождённых телят.'),
+  L('If you can, try to avoid inbreeding. Gene guessing is easier when there is more genetic variation. Besides, inbred lines with lethal alleles produce more stillborn calves.', 'По возможности избегайте инбридинга. Гены угадывать проще, когда генетическое разнообразие больше. К тому же инбредные линии с летальными аллелями дают больше выкидышей.'),
   L('Guessing genes responsible for quantitative traits is hard. You will probably need the analyst for that!', 'Угадать гены количественных признаков трудно. Скорее всего, тут вам понадобится аналитик!'),
   L('It is possible to figure out lethal alleles on your own, but the analyst makes it much easier.', 'Летальные аллели можно вычислить и самому, но с аналитиком это гораздо проще.'),
   L('Use fences for grouping your animals. Best ones, worst ones, the ones you want to sequence... Use your imagination.', 'Используйте изгороди, чтобы делить животных на группы. Лучшие, худшие, те, кого пора секвенировать… Дайте волю фантазии.'),
@@ -33,6 +33,19 @@ export const MANY_BULLS = 10;
 export const MANY_BULLS_TIP = L(
   'Bulls are meatier than cows. And you probably only need a handful of bulls for reproduction. Just saying.',
   'Быки дают больше мяса, чем коровы. И для размножения достаточно лишь нескольких быков. Ни на что не намекаю.',
+);
+
+/** Another one-time tip: staff (a milk collector or the data analyst) on a farm with fewer than FEW_ANIMALS animals. */
+export const COSTLY_STAFF_TIP = L(
+  'You probably cannot afford a milk collector and a data analyst while you have few cows.',
+  'Пока коров мало, доярка и аналитик вам, скорее всего, не по карману.',
+);
+
+/** Another one-time tip, the first time the rooster talks while the farm has more than BIG_HERD living animals. */
+export const BIG_HERD = 50;
+export const BIG_HERD_TIP = L(
+  'You definitely do not need more than 50 animals. Once you have a herd of a respectable size, focus on improving the quality.',
+  'Больше 50 животных вам точно не нужно. Когда стадо уже солидное, займитесь улучшением его качества.',
 );
 
 /** A one-time tip that applies right now: its id (kept in the save once told) and its text. */

@@ -114,7 +114,7 @@ export class Notebook {
           <div class="notebook__tabs">
             <button type="button" data-tab="genes">${L('Gene guesses', 'Догадки о генах')}</button>
             <button type="button" data-tab="history">${L('Breeding history', 'Родословная')}</button>
-            <button type="button" data-tab="stillborns">${L('Stillborns', 'Мертворождённые')}</button>
+            <button type="button" data-tab="stillborns">${L('Stillborns', 'Выкидыши')}</button>
             <button type="button" data-tab="workers">${L("Worker's notes", 'Записи работника')}</button>
             <button type="button" data-tab="finances">${L('Finances', 'Финансы')}</button>
             <button type="button" data-tab="stats">${L('Farm stats', 'Статистика')}</button>
