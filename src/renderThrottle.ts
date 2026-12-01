@@ -1,8 +1,8 @@
 import Phaser from 'phaser';
 
 /**
- * Saves CPU (Safari on Retina Macs especially) while a big window covers the farm: the notebook, the DNA lab, the
- * analyst's office, the market, the help, the newspaper or the statistics. The game keeps running as usual (time,
+ * Saves CPU (Safari on Retina Macs especially) while a big HTML window covers the farm: the notebook, the DNA lab, the
+ * analyst's office, the help, the newspaper or the statistics (not the market: it is drawn in the canvas). The game keeps running as usual (time,
  * animals, workers); only the farm's picture is drawn COVERED_FPS times a second instead of every frame. The windows
  * themselves are HTML, so they stay as responsive as ever: the game's HTML layers (the tutorial card, dialogs) are
  * still placed every frame, only the canvas is left as it was.
@@ -37,8 +37,19 @@ export function installRenderThrottle(game: Phaser.Game): void {
   r.postRender = () => {
     if (!skip) postRender();
   };
+  // Phaser only lets the pointer hit what the camera drew this frame (its render list, which drawing fills): on an
+  // undrawn frame the list is filled here instead, as drawing would, so everything on screen stays clickable (the
+  // market is drawn in the canvas, not HTML: without this its buttons missed most clicks and the lab under it got them).
+  const listForInput = (list: Phaser.GameObjects.GameObject[], camera: Phaser.Cameras.Scene2D.Camera): void => {
+    for (const child of list) {
+      if (!child.willRender(camera)) continue;
+      camera.addToRenderList(child);
+      if (child instanceof Phaser.GameObjects.Container) listForInput(child.list, camera);
+    }
+  };
   (r as unknown as { render: typeof render }).render = (scene, children, camera) => {
     if (!skip) return render(scene, children, camera);
+    listForInput(children, camera);
     for (const child of children) {
       if (child.type !== 'DOMElement') continue;
       const dom = child as unknown as Record<'renderWebGL' | 'renderCanvas', (r: unknown, src: unknown, cam: unknown) => void>;

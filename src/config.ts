@@ -72,7 +72,7 @@ export const PREGNANCY_MS = 3 * 60_000;
 export const CALF_GROWTH_MS = 3 * 60_000;
 
 /** Coins the player starts with. */
-export const STARTING_COINS = 1000;
+export const STARTING_COINS = 750;
 
 /**
  * How much faster the calendar (dates, seasons, years) runs than it used to. Everything measured in game time

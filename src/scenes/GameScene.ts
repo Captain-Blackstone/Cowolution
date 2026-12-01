@@ -355,9 +355,10 @@ export class GameScene extends Phaser.Scene {
   }
 
   create(): void {
-    // While a big window covers the farm, it is drawn only a few times a second (saves CPU; see renderThrottle.ts).
+    // While a big HTML window covers the farm, it is drawn only a few times a second (saves CPU; see renderThrottle.ts).
+    // Not the market: it is drawn in the canvas itself, so it needs every frame.
     setFarmCovered(() =>
-      this.notebook?.isOpen || this.sequencingRecords?.isOpen || this.officeWindow?.isOpen || this.market?.isOpen ||
+      this.notebook?.isOpen || this.sequencingRecords?.isOpen || this.officeWindow?.isOpen ||
       this.help?.isOpen || this.newsPanel?.isOpen || this.statsWindow?.isOpen || false,
     );
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => setFarmCovered(() => false));
@@ -882,14 +883,14 @@ export class GameScene extends Phaser.Scene {
 
   /** A fresh farm: no animals (or the tutorial's small herd). */
   private startNewFarm(): void {
-    // A normal farm starts empty (animals are bought at the market); the tutorial needs a small herd.
+    // A normal farm starts with one random cow and one random bull (like any on the market; the rest is bought there);
+    // the tutorial needs a small herd.
     const founders: Sex[] = this.tutorialMode
       ? [...Array<Sex>(STARTING_COWS).fill('female'), ...Array<Sex>(STARTING_BULLS).fill('male')]
-      : [];
+      : ['female', 'male'];
     const genotypes = founders.map(() => this.genetics.randomGenotype(this.rng));
-    // Every lethal allele is somewhere in the starting herd, so calf losses
-    // (and each lethal gene) can turn up in every game.
-    for (const locus of genotypes.length ? this.genetics.lethalLoci : []) {
+    // The tutorial's herd has every lethal allele somewhere, so calf losses (and each lethal gene) turn up in it.
+    for (const locus of this.tutorialMode ? this.genetics.lethalLoci : []) {
       if (!genotypes.some((g) => this.genetics.lethalCopies(g, locus) > 0)) {
         const k = this.rng.int(0, genotypes.length - 1);
         genotypes[k] = this.genetics.makeCarrier(genotypes[k], locus, this.rng);
@@ -904,8 +905,8 @@ export class GameScene extends Phaser.Scene {
     else
       this.addNews(
         L(
-          `Your farm is empty: open the market (click your coins in the top bar) to buy your first cows and bulls. New animals arrive every ${OFFER_DAYS} days.`,
-          `Ферма пока пуста: откройте рынок (нажмите на монеты в верхней панели) и купите первых коров и быков. Новые животные появляются каждые ${count(OFFER_DAYS, '', '', 'день', 'дня', 'дней')}.`,
+          `You start with one cow and one bull. To grow your herd faster, open the market (click your coins in the top bar): new animals arrive every ${OFFER_DAYS} days.`,
+          `У вас есть одна корова и один бык. Чтобы стадо росло быстрее, откройте рынок (нажмите на монеты в верхней панели): новые животные появляются каждые ${count(OFFER_DAYS, '', '', 'день', 'дня', 'дней')}.`,
         ),
         true,
       );
@@ -1460,10 +1461,10 @@ export class GameScene extends Phaser.Scene {
               : L(
                   `New cows and bulls come up for sale every ${OFFER_DAYS} days; you can see their coat, age and breed. Each breed ` +
                     'has its own advantages. You can see the full list by clicking ? in the top right corner.' +
-                    '<p>A new game starts with an empty farm and some coins, so this is where your herd begins. Buy one cow just to try.</p>',
+                    '<p>A new game starts with one cow, one bull and some coins; the rest of your herd you buy here. Buy one cow just to try.</p>',
                   `Новые коровы и быки появляются в продаже каждые ${OFFER_DAYS} ${plural(OFFER_DAYS, 'день', 'дня', 'дней')}; видны их масть, возраст и порода. ` +
                     'У каждой породы свои достоинства — полный список откроется по кнопке ? в правом верхнем углу.' +
-                    '<p>Новая игра начинается с пустой фермы и небольшого запаса монет, так что своих первых коров и быков нужно будет купить здесь. Купите для пробы одну корову.</p>',
+                    '<p>Новая игра начинается с одной коровы, одного быка и небольшого запаса монет; остальное стадо нужно будет купить здесь. Купите для пробы одну корову.</p>',
                 ),
         enter: () => {
           herdBefore = this.animals.length;
