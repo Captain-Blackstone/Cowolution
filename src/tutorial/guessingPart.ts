@@ -1,0 +1,464 @@
+import type { Base } from '../genetics/genome';
+import type { GeneGuesses } from '../guesses';
+import type { Area, Target, TutorialStep } from '../ui/Tutorial';
+import type { HelpPictures } from '../ui/helpPictures';
+import type { CoatColor } from '../genetics/traits';
+import type { DemoLessons } from './demoHerd';
+import { L as tr, plural } from '../lang';
+
+/** What the guessing part needs from the game. */
+export interface GuessingHost {
+  /** Adds the previous owner's herd (records, breeding history) and says where its lessons are. */
+  loadDemoHerd(): { lessons: DemoLessons; animals: number };
+  readonly guesses: GeneGuesses;
+  /** The DNA lab's window (the sequencing table). */
+  records: {
+    readonly isOpen: boolean;
+    readonly state: { sort: string; locus: number };
+    find(selector: string): HTMLElement | null;
+  };
+  /** The analyst's office window. */
+  office: {
+    readonly isOpen: boolean;
+    readonly state: { tab: string; assocTrait: string; assocLocus: number; noteLocus: number };
+    find(selector: string): HTMLElement | null;
+  };
+  notebook: { readonly isOpen: boolean; readonly currentTab: string; tabButton(tab: 'stillborns' | 'genes'): HTMLElement };
+  market: { readonly isOpen: boolean; bounds(c: 'close'): Area };
+  hud(control: 'coins' | 'notebook'): Area | null;
+  sequencer(): Area;
+  /** The analyst's office building on the field. */
+  officeBuilding(): Area;
+  hasAnalyst(): boolean;
+  /** Why a lethal guess does not fit the stillbirths (see StillbornTab.check). */
+  lethalCheck(locus: number, base: Base): { twice: number; missing: { mother: string; father: string; who: 'mother' | 'father' | 'both' }[] };
+  /** Tops the coins up to at least this many (a gift for the lesson). */
+  ensureCoins(n: number): void;
+}
+
+/**
+ * Tutorial part 3: working out what positions do from data. The previous owner's herd — real animals made
+ * with this farm's genetics, all sequenced, with their breeding history — gives three worked examples, each
+ * ending with a guess saved to the notebook:
+ *  1. a coat color (red) from the DNA lab's sequencing table;
+ *  2. a lethal gene from the stillbirths, with the "Which position?" table in the analyst's office;
+ *  3. an additive trait (body size) from the office's association plots.
+ */
+export function guessingSteps(host: GuessingHost, pics: HelpPictures): TutorialStep[] {
+  const icon = (key: string, w = 16) => pics.icon(key, w).replace('class="hp-icon"', 'class="hp-icon hp-inline"');
+  const cow = (coat: CoatColor) => pics.cow(coat, { scale: 0.26 }).replace('class="hp-cow ', 'class="hp-cow hp-inline ');
+  let lessons: DemoLessons | null = null;
+  let herdSize = 0;
+  const L = () => lessons!;
+  const pos = (locus: number) => locus + 1;
+  const b = (base: string) => `<span class="base base--${base}">${base}</span>`;
+  // The lethal example: the player's latest lethal guess, while they look for the position (to explain a wrong one).
+  let lethalStep = false;
+  let lastLethal: { locus: number; base: Base } | null = null;
+  host.guesses.onChange((locus) => {
+    if (!lethalStep) return;
+    const g = host.guesses.get(locus);
+    const base = (Object.keys(g.effects) as Base[]).find((k) => g.effects[k] === 'lethal');
+    if (g.affects === 'calfSurvival' && base) lastLethal = { locus, base };
+  });
+  /** What is wrong with the latest lethal guess (empty if there is none or it is right). */
+  const lethalFeedback = (): string => {
+    const w = lastLethal;
+    if (!w || (w.locus === L().lethal.locus && w.base === L().lethal.base)) return '';
+    const { twice, missing } = host.lethalCheck(w.locus, w.base);
+    const parts: string[] = [];
+    if (missing.length) {
+      const list = missing
+        .map((m) => {
+          const pair = `${m.mother} × ${m.father}`;
+          return m.who === 'both'
+            ? tr(`${pair} (neither parent)`, `${pair} (ни у кого из родителей)`)
+            : m.who === 'mother'
+              ? tr(`${pair} (the mother)`, `${pair} (у матери)`)
+              : tr(`${pair} (the father)`, `${pair} (у отца)`);
+        })
+        .join(', ');
+      parts.push(
+        tr(
+          `In some pairs that lost a calf, a parent doesn't carry ${b(w.base)} at this position: ${list}. A calf dies only ` +
+            'when it gets the lethal allele from both parents, so in every such pair both parents must carry it.',
+          `В некоторых парах, потерявших телёнка, у одного из родителей нет ${b(w.base)} в этой позиции: ${list}. Телёнок ` +
+            'гибнет, только если получил летальный аллель от обоих родителей, поэтому в каждой такой паре он должен быть у обоих.',
+        ),
+      );
+    }
+    if (twice > 0)
+      parts.push(
+        tr(
+          `${twice} ${plural(twice, 'living animal has', 'living animals have', 'living animals have')} ${b(w.base)} twice here ` +
+            '(the count at the bottom is not 0). A calf with two copies of a lethal allele is never born alive.',
+          `У ${twice} ${plural(twice, 'живого животного', 'живых животных', 'живых животных')} здесь ${b(w.base)} дважды ` +
+            '(в счётчике внизу не 0). А с двумя копиями летального аллеля телёнок живым не рождается.',
+        ),
+      );
+    if (!parts.length)
+      parts.push(tr('This position fits some pairs, but not all of them. Look for one that fits every pair.', 'Эта позиция подходит не всем парам. Ищите ту, что подходит каждой.'));
+    return (
+      `<div class="tut-wrong"><div class="tut-wrong__head">${tr(
+        `Not quite: position ${pos(w.locus)}, allele ${b(w.base)} can't be the lethal one.`,
+        `Не совсем: позиция ${pos(w.locus)}, аллель ${b(w.base)} не может быть летальным.`,
+      )}</div>${parts.map((p) => `<p>${p}</p>`).join('')}<p>${tr('Try another position.', 'Попробуйте другую позицию.')}</p></div>`
+    );
+  };
+  const rec = () => host.records;
+  const off = () => host.office;
+  const officeTarget = (): Target => host.officeBuilding();
+  const openOffice = tr(
+    'Open the Analyst\'s office: click the lean-to on the DNA lab (or press <kbd>A</kbd>).',
+    'Откройте кабинет аналитика: нажмите ЛКМ на пристройку у ДНК-лаборатории (или нажмите <kbd>A</kbd>).',
+  );
+  // Hints appear if the player is still looking after a while.
+  let enteredAt = 0;
+  const since = () => (performance.now() - enteredAt) / 1000;
+  const startClock = () => (enteredAt = performance.now());
+  const seqTarget = (): Target => host.sequencer();
+  const openRecords = tr(
+    'Open the DNA lab: click it (or press <kbd>L</kbd>).',
+    'Откройте ДНК-лабораторию: нажмите на неё ЛКМ (или нажмите <kbd>L</kbd>).',
+  );
+  const sizeLabel = () =>
+    L().size.sex === 'female' ? tr('Body size — cows', 'Вес тела — коровы') : tr('Body size — bulls', 'Вес тела — быки');
+
+  return [
+    {
+      title: tr('Making guesses from data', 'Анализ данных'),
+      enter: () => {
+        if (!lessons) {
+          const herd = host.loadDemoHerd();
+          lessons = herd.lessons;
+          herdSize = herd.animals;
+        }
+      },
+      text: () =>
+        tr(
+          `The farm's previous owner left their records: ${herdSize} animals, every one fully sequenced, and the whole ` +
+            'breeding history, stillborn calves included. ' +
+            'Three examples follow: a coat color, a lethal gene and an additive trait. Each ends with a guess ' +
+            'written in your notebook.',
+          `Предыдущий владелец фермы оставил записи: ${herdSize} ${plural(herdSize, 'животное', 'животных', 'животных')}, ` +
+            'все полностью секвенированы, и всю историю скрещиваний, включая мертворождённых телят. ' +
+            'Дальше три примера: масть, летальный ген и количественный признак. Каждый заканчивается догадкой ' +
+            'в вашем блокноте.',
+        ),
+    },
+    {
+      title: tr('The DNA lab', 'ДНК-лаборатория'),
+      text: openRecords,
+      target: seqTarget,
+      done: () => rec().isOpen,
+    },
+    {
+      title: tr('Reading the table', 'Как читать таблицу'),
+      text: () =>
+        rec().isOpen
+          ? tr(
+              'Each row is an animal (the previous owner\'s are marked † — they are gone now), with its picture. Each ' +
+                'column is a DNA position, with the animal\'s two alleles there.',
+              'Каждая строка — животное с его картинкой (животные предыдущего владельца помечены †, их уже нет). ' +
+                'Каждый столбец — позиция ДНК и два аллеля животного в ней.',
+            )
+          : openRecords,
+      target: () => (rec().isOpen ? rec().find('.seqres__tablewrap') : seqTarget()),
+    },
+    // --- Example 1: red ---
+    {
+      title: tr('Example 1: red coats', 'Пример 1: рыжая масть'),
+      text: () =>
+        rec().isOpen
+          ? tr(
+              'Red is recessive: a red animal has two red alleles. To see the red animals together, pick ' +
+                'Color in the Sort by menu.',
+              'Рыжая масть рецессивна: у рыжего животного два рыжих аллеля. Чтобы собрать рыжих вместе, ' +
+                'выберите «Масть» в меню «Порядок».',
+            )
+          : openRecords,
+      // the Sort by menu; once it is open, its Color item
+      target: () => {
+        if (!rec().isOpen) return seqTarget();
+        const menu = rec().find('[data-sort-select]') as HTMLDetailsElement | null;
+        return menu?.open ? rec().find('[data-sort="color"]') : menu;
+      },
+      done: () => rec().isOpen && rec().state.sort === 'color',
+    },
+    {
+      title: tr('Find the red position', 'Найдите позицию рыжей масти'),
+      enter: startClock,
+      // a low, wide card: the table stays uncovered
+      low: true,
+      text: () =>
+        !rec().isOpen
+          ? openRecords
+          : tr(
+              `The pigment gene has dominant and recessive alleles. The rules of dominance are: black ${cow('black')} > ` +
+                `brown ${cow('brown')} > red ${cow('red')}. White coat has a separate gene that masks the pigment gene, so don't ` +
+                'look at white animals.<p>Find a position where every red animal has the same allele twice, and no black or brown ' +
+                'animal has that allele twice (they may have it once: it is hidden). Click that column.</p>',
+              `У гена пигмента есть доминантные и рецессивные аллели. Правила доминирования: чёрный ${cow('black')} > ` +
+                `бурый ${cow('brown')} > рыжий ${cow('red')}. За белую масть отвечает отдельный ген, который маскирует ген ` +
+                'пигмента, поэтому на белых животных не смотрите.<p>Найдите позицию, где у каждого рыжего животного один и тот же ' +
+                'аллель дважды, а у чёрных и бурых его дважды нет (один раз может быть: там он скрыт). Нажмите ЛКМ на этот столбец.</p>',
+            ) +
+            (since() > 30
+              ? `<div class="tut-note">${tr(`Hint: look at position ${pos(L().pigment.locus)}.`, `Подсказка: посмотрите позицию ${pos(L().pigment.locus)}.`)}</div>`
+              : ''),
+      target: () => (rec().isOpen ? rec().find('.seqres__tablewrap') : seqTarget()),
+      done: () => rec().isOpen && rec().state.locus === L().pigment.locus,
+    },
+    {
+      title: tr('Why this position', 'Почему эта позиция'),
+      text: () => {
+        const p = L().pigment;
+        return tr(
+          `At position ${pos(p.locus)} every red animal has ${b(p.red)}${b(p.red)}. Animals with a single ${b(p.red)} ` +
+            `are black or brown, because the red allele is hidden there. Now we are certain that ${b(p.red)} is the red allele.` +
+            '<p>Now, we need to assign three other alleles: 1 for black, and 2 for brown. The animals with one black allele are ' +
+            `always black, so look for an allele every black animal has at least once (here ${b(p.black)}); the remaining two ` +
+            `(${p.brown.map(b).join(' and ')}) are brown.</p>`,
+          `В позиции ${pos(p.locus)} у всех рыжих животных ${b(p.red)}${b(p.red)}. Животные с одним ${b(p.red)} ` +
+            `чёрные или бурые, потому что рыжий аллель у них скрыт. Теперь мы точно знаем, что ${b(p.red)} — рыжий аллель.` +
+            '<p>Осталось распределить три других аллеля: 1 чёрный и 2 бурых. Животное с одним чёрным аллелем всегда чёрное, ' +
+            `поэтому ищите аллель, который хотя бы раз есть у каждого чёрного животного (здесь ${b(p.black)}); оставшиеся два ` +
+            `(${p.brown.map(b).join(' и ')}) — бурые.</p>`,
+        );
+      },
+    },
+    {
+      title: tr('Write it down', 'Запишите'),
+      text: () => {
+        const p = L().pigment;
+        if (!rec().isOpen) return openRecords;
+        if (rec().state.locus !== p.locus)
+          return tr(
+            `Click position ${pos(p.locus)} (its column): the note for it opens at the bottom.`,
+            `Нажмите ЛКМ на позицию ${pos(p.locus)} (её столбец): внизу откроется заметка о ней.`,
+          );
+        return tr(
+          `In the note for position ${pos(p.locus)}: set Affects to Coat color (black/brown/red) and allele ` +
+            `${b(p.red)} to red (black and brown too, if you like), then press Save to notebook.`,
+          `В заметке о позиции ${pos(p.locus)} выберите «Влияет на»: «Масть (чёрная/бурая/рыжая)», для аллеля ` +
+            `${b(p.red)} — «рыжая» (можно и чёрную с бурой), затем нажмите «Сохранить в блокнот».`,
+        );
+      },
+      target: () => {
+        const p = L().pigment;
+        if (!rec().isOpen) return seqTarget();
+        return rec().state.locus === p.locus ? rec().find('.seqres__editor') : rec().find('.seqres__tablewrap');
+      },
+      done: () => {
+        const g = host.guesses.get(L().pigment.locus);
+        return g.affects === 'coatColor' && g.effects[L().pigment.red] === 'red';
+      },
+    },
+    {
+      title: tr('Hire a data analyst', 'Наймите аналитика'),
+      enter: () => host.ensureCoins(400),
+      text: () =>
+        host.hasAnalyst()
+          ? tr('Hired!', 'Аналитик нанят!')
+          : rec().isOpen
+            ? tr(
+                'Saved — that\'s in your Gene guesses now. The next two examples need a data analyst. First close the DNA lab (✕).',
+                'Сохранено — теперь это есть в «Догадках о генах». Для следующих двух примеров нужен аналитик. ' +
+                  'Сначала закройте ДНК-лабораторию (✕).',
+              )
+            : !off().isOpen
+              ? tr(
+                  `The shed attached to the DNA laboratory, boarded up with planks, is the Analyst’s ${icon('worker-analyst', 14)} office. Click it (or press <kbd>A</kbd>). ` +
+                    'Here are some coins for it.',
+                  `Пристройка к ДНК-лаборатории, заколоченная досками, — кабинет аналитика ${icon('worker-analyst', 14)}. Нажмите на неё ЛКМ (или нажмите <kbd>A</kbd>). ` +
+                    'Вот вам на него немного монет.',
+                )
+              : tr(
+                  'Hire the data analyst. They allow you to use two new tabs: the Stillborns analysis and the Associations. ' +
+                    '(Paid monthly, like the milk collectors. You can also hire one at Market → Workers.)',
+                  'Наймите аналитика. С ним откроются две новые вкладки: «Мертворождённые» и «Ассоциации». ' +
+                    '(Платить ему нужно каждый месяц, как дояркам. Нанять аналитика можно и в «Рынок → Работники».)',
+                ),
+      target: () => (rec().isOpen ? rec().find('.seqres__close') : !off().isOpen ? officeTarget() : off().find('[data-action="hire"]')),
+      done: () => host.hasAnalyst(),
+    },
+    // --- Example 2: a lethal gene ---
+    {
+      title: tr('Example 2: stillborn calves', 'Пример 2: мертворождённые телята'),
+      text: () =>
+        host.market.isOpen
+          ? tr('Close the market.', 'Закройте рынок.')
+          : !off().isOpen
+            ? openOffice
+            : tr('Open the office\'s Stillborns tab.', 'Откройте в кабинете вкладку «Мертворождённые».'),
+      target: () => (host.market.isOpen ? host.market.bounds('close') : !off().isOpen ? officeTarget() : off().find('[data-tab="stillborns"]')),
+      done: () => off().isOpen && off().state.tab === 'stillborns',
+    },
+    {
+      title: tr('Pairs that lost a calf', 'Пары, потерявшие телёнка'),
+      // narrow, so it fits to the right of the analyst's table instead of covering its last column
+      width: 272,
+      text: tr(
+        'Every pair that had a stillborn calf is listed with all its crossings. A calf dies when it gets the same lethal ' +
+          'allele from both parents, which means that at that position both parents carry that allele, once each. (The ' +
+          `${icon('notebook')} keeps this list too.) The analyst's table below lines up each pair's DNA: the mother's alleles above the father's, ` +
+          'position by position (? — not sequenced). The rows at the bottom count the animals born alive that carry two ' +
+          'copies of an allele at that position. A lethal allele never shows up in two copies in a living animal.',
+        'Здесь все пары, у которых был мертворождённый телёнок, со всеми их скрещиваниями. Телёнок гибнет, если получил ' +
+          'один и тот же летальный аллель от обоих родителей; это значит, что в этой позиции оба родителя несут этот аллель, по ' +
+          `одному разу. (Этот список есть и в ${icon('notebook')}.) Таблица аналитика ниже выстраивает ДНК каждой пары: аллели матери ` +
+          'над аллелями отца, позиция за позицией (? — не секвенировано). Строки внизу считают живорождённых животных ' +
+          'с двумя копиями аллеля в этой позиции. Летальный аллель никогда не встречается в двух копиях у живого животного.',
+      ),
+      target: () => off().find('.still__table') ?? off().find('.office__stillborns'),
+    },
+    {
+      title: tr('Find the lethal position', 'Найдите летальную позицию'),
+      enter: () => {
+        startClock();
+        lethalStep = true;
+        lastLethal = null;
+      },
+      text: () =>
+        lethalFeedback() +
+        (off().isOpen && off().state.tab === 'stillborns'
+          ? tr(
+              'Find a position where, in every pair, mother and father carry the same allele and that allele has a ' +
+                '0 in the counts at the bottom (no living animal has two copies of it). Hover a column to follow it down. ' +
+                'Click its cell in a pair\'s row, then press → Guesses next to that allele under Your guess.',
+              'Найдите позицию, где в каждой паре у матери и отца один и тот же аллель, а в счётчиках внизу у него 0 ' +
+                '(ни у одного живого животного нет двух его копий). Наведите на столбец, чтобы проследить его вниз. ' +
+                'Нажмите ЛКМ на его ячейку в строке пары, затем нажмите «→ Догадки» рядом с этим аллелем в столбце «Ваша догадка».',
+            )
+          : tr('Open the office\'s Stillborns tab again.', 'Снова откройте в кабинете вкладку «Мертворождённые».')) +
+        (since() > 30
+          ? `<div class="tut-note">${tr(`Hint: position ${pos(L().lethal.locus)}.`, `Подсказка: позиция ${pos(L().lethal.locus)}.`)}</div>`
+          : ''),
+      target: () => off().find('.still__table') ?? officeTarget(),
+      done: () => {
+        const g = host.guesses.get(L().lethal.locus);
+        return g.affects === 'calfSurvival' && g.effects[L().lethal.base] === 'lethal';
+      },
+    },
+    {
+      title: tr('A lethal gene found', 'Летальный ген найден'),
+      enter: () => {
+        lethalStep = false;
+        // the wrong guesses made on the way are taken back out of the notebook
+        host.guesses.all().forEach((g, locus) => {
+          if (locus !== L().lethal.locus && g.affects === 'calfSurvival') host.guesses.set(locus, { affects: '', effects: { A: '', C: '', G: '', T: '' }, alleles: { A: '', C: '', G: '', T: '' }, notes: g.notes });
+        });
+      },
+      text: () =>
+        tr(
+          `Position ${pos(L().lethal.locus)}, allele ${b(L().lethal.base)}: lethal. Avoid breeding two animals that ` +
+            'both carry it. The more animals you sequence, the more alleles you see twice in living animals and can therefore ' +
+            'rule them out. When records are limited, several positions may appear to harbor lethal alleles: in such cases, ' +
+            'further breeding (or sequencing) can help clarify the situation.',
+          `Позиция ${pos(L().lethal.locus)}, аллель ${b(L().lethal.base)}: летальный. Не скрещивайте двух его носителей. ` +
+            'Чем больше животных вы секвенируете, тем больше аллелей увидите дважды у живых и, следовательно, сможете исключить. ' +
+            'Когда записей мало, может показаться, что летальные аллели есть в нескольких позициях: в таких случаях ' +
+            'прояснить ситуацию помогут новые скрещивания (или секвенирование).',
+        ),
+    },
+    // --- Example 3: body size ---
+    {
+      title: tr('Example 3: body size', 'Пример 3: вес тела'),
+      text: () =>
+        !off().isOpen
+          ? openOffice
+          : off().state.tab !== 'assoc'
+            ? tr(
+                'Click Associations at the top: the analyst plots a trait against every allele at every position.',
+                'Нажмите «Ассоциации» вверху: аналитик строит графики признака для каждого аллеля в каждой позиции.',
+              )
+            : tr(`Choose the trait ${sizeLabel()}.`, `В списке «Признак» выберите «${sizeLabel()}».`),
+      target: () => (!off().isOpen ? officeTarget() : off().state.tab !== 'assoc' ? off().find('[data-tab="assoc"]') : off().find('[data-trait]')),
+      done: () => off().isOpen && off().state.tab === 'assoc' && off().state.assocTrait === `size-${L().size.sex}`,
+    },
+    {
+      title: tr('Find a size position', 'Найдите позицию веса тела'),
+      enter: startClock,
+      text: () => {
+        const s = L().size;
+        const hint =
+          since() > 25
+            ? `<div class="tut-note">${tr(`Hint: position ${pos(s.locus)}, allele ${b(s.base)}.`, `Подсказка: позиция ${pos(s.locus)}, аллель ${b(s.base)}.`)}</div>`
+            : '';
+        return tr(
+          'Size is additive: many positions add a little each, and environmental randomness adds some more. Scroll through the positions and ' +
+            'look for an allele whose line climbs or falls steeply: the more copies, the bigger (or smaller) the animal. ' +
+            `Stop at the clearest one.${hint}`,
+          'Вес тела — количественный признак: понемногу добавляют многие позиции, и ещё немного — случайность среды. ' +
+            'Прокручивайте позиции и ищите аллель, чья линия круто идёт вверх или вниз: чем больше копий, тем тяжелее ' +
+            `(или легче) животное. Остановитесь на самой явной.${hint}`,
+        );
+      },
+      target: () => (off().isOpen ? off().find('.assoc') : officeTarget()),
+      done: () => off().isOpen && off().state.tab === 'assoc' && off().state.assocLocus === L().size.locus,
+    },
+    {
+      title: tr('Reading the plot', 'Как читать график'),
+      // a long, low card at the very bottom, under the plots
+      low: true,
+      text: () => {
+        const s = L().size;
+        return tr(
+          'Each position has one plot per allele: on the x-axis, the number of copies of that allele (0, 1 or 2); on the y-axis, ' +
+            'the animal\'s size. The diamonds show the averages, the line shows the best straight fit. ' +
+            `At position ${pos(s.locus)}, animals with more copies of ${b(s.base)} are ${s.up ? 'bigger' : 'smaller'} on ` +
+            'average. The r² above each plot tells how well the line fits the dots: from 0 (the ' +
+            'allele explains none of the differences in size) to 1 (it explains all of them); the higher it is, the more this ' +
+            'allele matters. A flat line means that allele has a negligible effect. Alleles that are rare among ' +
+            `your animals may have too few dots to tell (e.g. ${b('T')} allele).`,
+          'У каждой позиции по графику на аллель: по оси x — число копий этого аллеля (0, 1 или 2), по оси y — вес тела животного. ' +
+            'Ромбы показывают средние, линия — лучшую прямую. ' +
+            `В позиции ${pos(s.locus)} животные с большим числом копий ${b(s.base)} в среднем ${s.up ? 'тяжелее' : 'легче'}. ` +
+            'r² над графиком показывает, насколько линия подходит к точкам: от 0 (аллель не объясняет различий в весе тела) ' +
+            'до 1 (объясняет их все); чем он выше, тем важнее аллель. Плоская линия означает, что эффект аллеля пренебрежимо мал. ' +
+            `Для аллелей, редких среди ваших животных, точек может не хватить (например, аллель ${b('T')}).`,
+        );
+      },
+    },
+    {
+      title: tr('Write it down', 'Запишите'),
+      text: () => {
+        const s = L().size;
+        if (!off().isOpen) return openOffice;
+        if (off().state.tab !== 'assoc') return tr('Go back to the Associations tab.', 'Вернитесь на вкладку «Ассоциации».');
+        if (off().state.noteLocus !== s.locus)
+          return tr(
+            `Scroll back to position ${pos(s.locus)}: the note at the bottom always follows the position at the top of the plots.`,
+            `Прокрутите назад к позиции ${pos(s.locus)}: заметка внизу всегда о той позиции, что вверху графиков.`,
+          );
+        return tr(
+          `Set Affects to Body size and allele ${b(s.base)} to ${s.up ? '+' : '−'}, then Save to notebook.`,
+          `Выберите «Влияет на»: «Вес тела», для аллеля ${b(s.base)} — «${s.up ? '+' : '−'}», затем «Сохранить в блокнот».`,
+        );
+      },
+      target: () => {
+        const s = L().size;
+        if (!off().isOpen) return officeTarget();
+        if (off().state.tab !== 'assoc') return off().find('[data-tab="assoc"]');
+        return off().state.noteLocus === s.locus ? off().find('.seqres__editor') : off().find('.assoc');
+      },
+      done: () => {
+        const s = L().size;
+        const g = host.guesses.get(s.locus);
+        const e = g.effects[s.base];
+        return g.affects === 'bodySize' && e === (s.up ? '1' : '-1');
+      },
+    },
+    {
+      title: tr('Check your guesses', 'Проверьте догадки'),
+      text: tr(
+        'Your three guesses are in the notebook\'s Gene guesses tab. Not sure ' +
+          'you are right? Publish a paper there: it costs some coins and tells you whether your guess for a position is ' +
+          'correct.',
+        'Все три догадки — в блокноте, на вкладке «Догадки о генах». Не уверены? Опубликуйте статью: это стоит ' +
+          'немного монет и покажет, верна ли ваша догадка о позиции.',
+      ),
+      target: () => host.hud('notebook'),
+    },
+  ];
+}

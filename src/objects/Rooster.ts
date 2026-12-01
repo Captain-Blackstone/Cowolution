@@ -1,0 +1,243 @@
+import Phaser from 'phaser';
+import { currentDesign } from '../art';
+import { clock } from '../clock';
+import { HUD_DEPTH } from '../config';
+import { css, PALETTE } from '../palette';
+import { nthTip, type UrgentTip } from '../roosterTips';
+import { clayText } from '../ui/clayText';
+
+/** Days the rooster sleeps between tips (about 3 months). */
+export const ROOSTER_SLEEP_DAYS = 91;
+/** How long a tip stays up (ms of real time; it waits while the game is paused by a window). */
+const TIP_MS = 10_000;
+/** The beak opens and shuts this often while he talks (ms). */
+const BEAK_MS = 170;
+/** How long a blink keeps his eyes shut (ms). */
+const BLINK_MS = 140;
+/** The eyes open this long between the two blinks of a pair (ms). */
+const BLINK_GAP_MS = 170;
+
+/** What a save keeps of him: the day he wakes up and how many tips he has told. */
+export interface RoosterState {
+  readonly wakeDay: number;
+  readonly tipsShown: number;
+  /** Has he told the one-time "you need more cows" tip (older saves; now in `told`)? */
+  readonly fewAnimalsTold?: boolean;
+  /** The one-time tips he has told (their ids). */
+  readonly told?: readonly string[];
+}
+
+/**
+ * The rooster on the DNA lab's roof. He sleeps for about 3 months, then wakes up; clicked while awake, he tells the
+ * player a tip (in a speech bubble for 10 seconds, his beak moving), then goes back to sleep for another 3 months.
+ */
+export class Rooster {
+  private readonly bird: Phaser.GameObjects.Image;
+  private bubble: Phaser.GameObjects.Container | null = null;
+  private talkLeft = 0;
+  private beakTimer = 0;
+  private wakeDay: number;
+  private tipsShown: number;
+  private readonly told: Set<string>;
+  private sway: Phaser.Tweens.Tween | null = null;
+  private readonly baseY: number;
+  private zCount = 0;
+  /** Awake: ms until the next blink, and how long the eyes stay shut now. */
+  private blinkWait = 2000;
+  private blinkLeft = 0;
+  /** True after the first blink of a pair (the second follows right after it). */
+  private blinkSecond = false;
+
+  constructor(
+    private readonly scene: Phaser.Scene,
+    x: number,
+    y: number,
+    depth: number,
+    private readonly seed: number,
+    private readonly today: () => number,
+    state?: RoosterState,
+    /** One-time tips that apply now (see FEW_ANIMALS_TIP); the first not yet told replaces the next shuffled one. */
+    private readonly urgentTips: () => readonly UrgentTip[] = () => [],
+  ) {
+    // he sleeps through the first 3 months of a new farm
+    this.wakeDay = state?.wakeDay ?? today() + ROOSTER_SLEEP_DAYS;
+    this.tipsShown = state?.tipsShown ?? 0;
+    this.told = new Set(state?.told ?? (state?.fewAnimalsTold ? ['fewAnimals'] : []));
+    this.baseY = y;
+    this.bird = scene.add.image(x, y, 'rooster-sleep').setOrigin(0.5, 1).setDepth(depth);
+    // a generous box around the whole bird (pixel-perfect testing samples the 3x picture at game-size coordinates,
+    // which put the clickable spot below and to the right of him)
+    const fw = this.bird.width;
+    const fh = this.bird.height;
+    this.bird.setInteractive({
+      hitArea: new Phaser.Geom.Rectangle(-fw * 0.2, -fh * 0.1, fw * 1.4, fh * 1.2),
+      hitAreaCallback: Phaser.Geom.Rectangle.Contains,
+      useHandCursor: true,
+    });
+    this.bird.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      if (p.leftButtonDown() && this.awake && !this.talking) this.talk();
+    });
+    // z-z-z rising from his head while he sleeps
+    scene.time.addEvent({ delay: 900, loop: true, callback: () => this.asleep && this.snore() });
+    this.refresh();
+  }
+
+  get state(): RoosterState {
+    return { wakeDay: this.wakeDay, tipsShown: this.tipsShown, told: [...this.told] };
+  }
+
+  private get talking(): boolean {
+    return this.bubble !== null;
+  }
+
+  private get asleep(): boolean {
+    return !this.awake && !this.talking;
+  }
+
+  private get awake(): boolean {
+    return this.today() >= this.wakeDay;
+  }
+
+  /** Dev only: wake him now. */
+  wakeUp(): void {
+    this.wakeDay = this.today();
+    this.refresh();
+  }
+
+  /** Called every frame with the real time passed (ms). */
+  update(delta: number): void {
+    if (this.talking) {
+      if (clock.paused) return;
+      this.talkLeft -= delta;
+      this.beakTimer += delta;
+      if (this.beakTimer >= BEAK_MS) {
+        this.beakTimer = 0;
+        this.bird.setTexture(this.bird.texture.key === 'rooster-open' ? 'rooster-shut' : 'rooster-open');
+      }
+      if (this.talkLeft <= 0) this.goToSleep();
+      return;
+    }
+    // awake: a blink every few seconds (when there is a blinking picture: the clay rooster has one)
+    if (this.awake && this.scene.textures.exists('rooster-blink')) {
+      // blinks come in pairs: shut, open for a moment, shut again; then a pause of a few seconds
+      if (this.blinkLeft > 0) this.blinkLeft -= delta;
+      else if ((this.blinkWait -= delta) <= 0) {
+        this.blinkLeft = BLINK_MS;
+        this.blinkSecond = !this.blinkSecond;
+        this.blinkWait = this.blinkSecond ? BLINK_GAP_MS : 2500 + Math.random() * 3000; // counted once the eyes reopen
+      }
+    }
+    this.refresh();
+  }
+
+  /** The right picture for now: asleep (swaying, snoring) or awake (standing still, blinking now and then). */
+  private refresh(): void {
+    const awake = this.awake && !this.talking;
+    if (this.bird.input) this.bird.input.cursor = awake ? 'pointer' : 'default';
+    if (this.talking) return;
+    const key = awake ? (this.blinkLeft > 0 ? 'rooster-blink' : 'rooster-shut') : 'rooster-sleep';
+    if (this.bird.texture.key !== key) this.bird.setTexture(key);
+    // asleep: a slow sway from the feet, as if breathing
+    if (this.asleep && !this.sway) {
+      this.bird.setAngle(-2);
+      this.sway = this.scene.tweens.add({ targets: this.bird, angle: 2, duration: 1700, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+    } else if (!this.asleep && this.sway) {
+      this.sway.remove();
+      this.sway = null;
+      this.bird.setAngle(0);
+    }
+  }
+
+  /** One "z" from his head (the sleeping head hangs to the left), drifting up and fading, a little bigger each time. */
+  private snore(): void {
+    this.zCount = (this.zCount + 1) % 3;
+    const hx = this.bird.x - this.bird.displayWidth * 0.3;
+    const hy = this.baseY - this.bird.displayHeight * 0.78;
+    const size = 9 + this.zCount * 2.5;
+    const z = clayText(this.scene, hx, hy, 'z', size, {
+      fontFamily: 'Arial, sans-serif',
+      fontSize: `${size}px`,
+      color: '#ffffff',
+      fontStyle: 'bold',
+    })
+      .setOrigin(0.5)
+      .setDepth(this.bird.depth + 0.1)
+      .setAlpha(0);
+    if (z instanceof Phaser.GameObjects.Text) z.setStroke('#5a3a2c', 3);
+    this.scene.tweens.add({
+      targets: z,
+      x: hx - 10 - this.zCount * 4,
+      y: hy - 22,
+      duration: 2000,
+      ease: 'Sine.Out',
+      onComplete: () => z.destroy(),
+    });
+    this.scene.tweens.add({ targets: z, alpha: { from: 0, to: 1 }, duration: 400, yoyo: true, hold: 1100 });
+  }
+
+  private talk(): void {
+    // the one-time tip comes first, without using up a shuffled one
+    const urgent = this.urgentTips().find((t) => !this.told.has(t.id));
+    let tip: string;
+    if (urgent) {
+      tip = urgent.text;
+      this.told.add(urgent.id);
+    } else {
+      tip = nthTip(this.seed, this.tipsShown);
+      this.tipsShown++;
+    }
+    this.talkLeft = TIP_MS;
+    this.beakTimer = 0;
+    this.bird.setTexture('rooster-open');
+    this.bubble = this.makeBubble(tip);
+    this.refresh();
+  }
+
+  private goToSleep(): void {
+    this.bubble?.destroy();
+    this.bubble = null;
+    this.wakeDay = this.today() + ROOSTER_SLEEP_DAYS;
+    this.bird.setTexture('rooster-sleep');
+    this.refresh();
+  }
+
+  /** A speech bubble to the upper left of the rooster, its tail at his beak. Clicking it closes it early. */
+  private makeBubble(text: string): Phaser.GameObjects.Container {
+    const clay = currentDesign() === 'clay';
+    const w = 300;
+    const pad = 14;
+    const label = this.scene.add.text(0, 0, text, {
+      fontFamily: clay ? "'Patrick Hand', 'Comic Sans MS', cursive" : 'Arial, sans-serif',
+      fontSize: clay ? '17px' : '14px',
+      color: clay ? '#4a2c20' : css(PALETTE.ink),
+      wordWrap: { width: w - 2 * pad },
+      lineSpacing: clay ? 0 : 2,
+    }).setResolution(2);
+    const h = label.height + 2 * pad;
+    // the bubble's box: its lower-right corner a little left of and above the beak
+    const beak = { x: this.bird.x - this.bird.displayWidth * 0.32, y: this.baseY - this.bird.displayHeight * 0.72 };
+    const right = beak.x - 10;
+    const bottom = beak.y - 6;
+    const left = Math.max(8, right - w);
+    const top = Math.max(64, bottom - h);
+    const fill = clay ? 0xf6ecd8 : PALETTE.paper;
+    const rim = clay ? 0x684036 : PALETTE.paperLine;
+    const g = this.scene.add.graphics();
+    g.fillStyle(0x000000, 0.18).fillRoundedRect(left + 2, top + 3, w, h, 14);
+    g.fillStyle(fill).fillRoundedRect(left, top, w, h, 14);
+    g.lineStyle(3, rim).strokeRoundedRect(left, top, w, h, 14);
+    // the tail: from the box's lower-right towards the beak
+    const tx = right - 34;
+    const ty = top + h - 1.5;
+    g.fillStyle(fill).fillTriangle(tx, ty, tx + 22, ty, beak.x - 2, beak.y);
+    g.lineStyle(3, rim).lineBetween(tx, ty + 1, beak.x - 2, beak.y).lineBetween(tx + 22, ty + 1, beak.x - 2, beak.y);
+    label.setPosition(left + pad, top + pad);
+    const box = this.scene.add.container(0, 0, [g, label]).setDepth(HUD_DEPTH - 5); // above the animals' bars (HUD_DEPTH - 20) and a dragged animal (HUD_DEPTH - 10)
+    const zone = this.scene.add.zone(left, top, w, h).setOrigin(0).setInteractive({ useHandCursor: true });
+    zone.on('pointerdown', () => this.goToSleep());
+    box.add(zone);
+    box.setAlpha(0);
+    this.scene.tweens.add({ targets: box, alpha: 1, duration: 180 });
+    return box;
+  }
+}

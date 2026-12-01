@@ -1,0 +1,71 @@
+import { L } from './lang';
+
+/**
+ * The rooster's tips (the rooster on the DNA lab's roof shares one each time he wakes up).
+ * Each game shuffles them randomly (the same game always in the same order). Add new tips anywhere in the list;
+ * after the last one the list starts over (shuffled anew).
+ */
+export const ROOSTER_TIPS: readonly string[] = [
+  L('Spend some time learning about how genes determine each trait. Only then will you be really able to guess which genes do what.', 'Потратьте время на то, чтобы разобраться, как гены определяют каждый признак. Только тогда вы сможете по-настоящему угадывать, какой ген за что отвечает.'),
+  L('The easiest genes to guess are the ones responsible for coat color, patching and the all-white color gene. You probably need only several full genomes to do it.', 'Легче всего угадать гены масти, пятнистости и полностью белой масти. Скорее всего, для этого хватит нескольких полных геномов.'),
+  L('It is often wise not to sequence all the genes, especially if you already know some of them.', 'Часто разумно секвенировать не все гены, особенно если некоторые из них вы уже знаете.'),
+  L("Body size is the most heritable trait. Breeding your biggest animals together works even if you don't know a single gene.", 'Вес тела — самый наследуемый признак. Скрещивайте самых тяжёлых животных между собой — это работает, даже если вы не знаете ни одного гена.'),
+  L('It is important to accumulate a lot of data for the later stages of the game. So before you slaughter an animal, it might be a good idea to sequence it first, just in case.', 'На поздних этапах игры очень пригодится много данных. Так что перед забоем животного неплохо бы его секвенировать. На всякий случай.'),
+  L('Examining your storage before selling will help you understand which cows are worth breeding without paying for record-keeping.', 'Загляните на склад перед продажей — так вы поймёте, каких коров стоит разводить, не платя за ведение записей.'),
+  L('Give your cows descriptive names. It helps a lot with navigating your herd.', 'Давайте коровам говорящие имена. Так гораздо проще ориентироваться в стаде.'),
+  L('In some ways it is more important to know the genes of your bulls than of your cows. A single bull with great genes can spread them throughout your whole herd.', 'В каком-то смысле гены быков знать важнее, чем гены коров. Один бык с отличными генами может разнести их по всему стаду.'),
+  L('If you can, try to avoid inbreeding. Gene guessing is easier when there is more genetic variation. Besides, inbred lines with lethal alleles produce more stillborn calves.', 'По возможности избегайте инбридинга. Гены угадывать проще, когда генетическое разнообразие больше. К тому же инбредные линии с летальными аллелями дают больше мертворождённых телят.'),
+  L('Guessing genes responsible for quantitative traits is hard. You will probably need the analyst for that!', 'Угадать гены количественных признаков трудно. Скорее всего, тут вам понадобится аналитик!'),
+  L('It is possible to figure out lethal alleles on your own, but the analyst makes it much easier.', 'Летальные аллели можно вычислить и самому, но с аналитиком это гораздо проще.'),
+  L('Use fences for grouping your animals. Best ones, worst ones, the ones you want to sequence... Use your imagination.', 'Используйте изгороди, чтобы делить животных на группы. Лучшие, худшие, те, кого пора секвенировать… Дайте волю фантазии.'),
+  L('More animals usually make more money. But some cows eat more than they produce...', 'Больше животных — обычно больше денег. Но некоторые коровы съедают больше, чем приносят…'),
+];
+
+/**
+ * A one-time tip that comes before the shuffled ones: from Year 2 on, the first time the rooster talks while the farm
+ * has fewer than FEW_ANIMALS animals, he says this (once per game, never at random).
+ */
+export const FEW_ANIMALS = 10;
+export const FEW_ANIMALS_TIP = L('You need more cows. Trust me.', 'Вам нужно больше коров. Поверьте мне.');
+
+/** Another one-time tip, the first time the rooster talks while the farm has more than MANY_BULLS living bulls. */
+export const MANY_BULLS = 10;
+export const MANY_BULLS_TIP = L(
+  'Bulls are meatier than cows. And you probably only need a handful of bulls for reproduction. Just saying.',
+  'Быки дают больше мяса, чем коровы. И для размножения достаточно лишь нескольких быков. Ни на что не намекаю.',
+);
+
+/** A one-time tip that applies right now: its id (kept in the save once told) and its text. */
+export interface UrgentTip {
+  readonly id: string;
+  readonly text: string;
+}
+
+/** A small seeded random stream (the same game gets the same order every time it is loaded). */
+function stream(seed: number): () => number {
+  let s = seed >>> 0 || 1;
+  return () => {
+    s = (s + 0x6d2b79f5) >>> 0;
+    let t = s;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** The order of the tips for one pass through the list: a random shuffle (Fisher–Yates), seeded by the game and pass. */
+export function tipOrder(seed: number, pass: number): number[] {
+  const rnd = stream(seed * 31 + pass * 7919 + 17);
+  const order = ROOSTER_TIPS.map((_, i) => i);
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(rnd() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return order;
+}
+
+/** The `n`th tip the rooster tells in a game (0 = the first). */
+export function nthTip(seed: number, n: number): string {
+  const len = ROOSTER_TIPS.length;
+  return ROOSTER_TIPS[tipOrder(seed, Math.floor(n / len))[n % len]];
+}
