@@ -103,6 +103,7 @@ import { Worker, type FeedSpot } from '../objects/Worker';
 import type { AnimalOffer } from '../ui/AnimalsTab';
 import type { WorkerNotes } from '../ui/Notebook';
 import { HelpPictures } from '../ui/helpPictures';
+import { setFarmCovered } from '../renderThrottle';
 import { Showdown } from '../ui/Showdown';
 import { contenderOf, judge, overallGoodness, type Contender } from '../finale';
 import { makeDemoHerd, type DemoLessons } from '../tutorial/demoHerd';
@@ -354,6 +355,12 @@ export class GameScene extends Phaser.Scene {
   }
 
   create(): void {
+    // While a big window covers the farm, it is drawn only a few times a second (saves CPU; see renderThrottle.ts).
+    setFarmCovered(() =>
+      this.notebook?.isOpen || this.sequencingRecords?.isOpen || this.officeWindow?.isOpen || this.market?.isOpen ||
+      this.help?.isOpen || this.newsPanel?.isOpen || this.statsWindow?.isOpen || false,
+    );
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => setFarmCovered(() => false));
     createTextures(this);
     // The canvas is RENDER_SCALE × larger than the game area: zoom so the game fills it, sharp.
     this.cameras.main.setOrigin(0, 0).setZoom(RENDER_SCALE);
