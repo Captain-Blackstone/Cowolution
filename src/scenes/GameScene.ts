@@ -1215,7 +1215,7 @@ export class GameScene extends Phaser.Scene {
                 ? L(
                     'That\'s the farm. Breed, watch the calves, sequence, and work out what each DNA position does. ' +
                       'Next: working out what DNA positions do.',
-                    'Вот и вся ферма. Скрещивайте коров с быками, следите за телятами, секвенируйте и выясняйте, за что отвечает каждая позиция ДНК. ' +
+                    'Вот и вся ферма. Скрещивайте коров с быками, следите за телятами, секвенируйте и выясняйте, за что отвечает каждая позиция в геноме. ' +
                       'Дальше: как это выяснять.',
                   )
                 : L(
@@ -1442,7 +1442,7 @@ export class GameScene extends Phaser.Scene {
         title: L('Open the storage', 'Откройте погреб'),
         text: L(
           'Collected milk goes to your storage — the milk and meat counter, top left. Open it.',
-          'Собранное молоко попадает на склад — это счётчик молока и мяса слева вверху. Откройте его.',
+          'Собранное молоко попадает в погреб — это счётчик молока и мяса слева вверху. Откройте его.',
         ),
         target: () => this.hud.bounds('milk'),
         done: () => this.market.isOpen,
@@ -1817,7 +1817,7 @@ export class GameScene extends Phaser.Scene {
           this.slaughterMode
             ? L(
                 'Now click an animal to slaughter it. Its meat goes to your storage, and you learn its meat quality.',
-                'Теперь нажмите на животное, чтобы его забить. Мясо отправится на склад, а вы узнаете его качество.',
+                'Теперь нажмите на животное, чтобы его забить. Мясо отправится в погреб, а вы узнаете его качество.',
               )
             : L(
                 `The axe slaughters an animal for meat — the only way to learn its meat quality. Click the axe button (or press <kbd>${HOTKEYS.slaughter.label}</kbd>).`,
@@ -1840,7 +1840,7 @@ export class GameScene extends Phaser.Scene {
               ? L(
                   'Rent is due on the 1st of every month, so keep some coins aside. Every so often an event comes to town — a contest ' +
                     'or a special buyer that rewards one trait, like a coat color — announced here. Close the newspaper when you are ready.',
-                  'Аренду платят 1-го числа каждого месяца, так что держите монеты в запасе. Время от времени в городе случается событие — конкурс ' +
+                  'Аренду платят 1-го числа каждого месяца, так что держите нужное количество денег в запасе. Время от времени в городе случается событие — конкурс ' +
                     'или особый покупатель, которому важен один признак, например масть; о нём пишут здесь. Когда будете готовы, закройте газету.',
                 )
               : L('Done.', 'Готово.');
