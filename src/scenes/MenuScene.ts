@@ -220,7 +220,7 @@ export class MenuScene extends Phaser.Scene {
     for (const b of main) b.setVisible(false);
     const parts: Phaser.GameObjects.GameObject[] = [];
     const w = 440;
-    const h = 208;
+    const h = 230;
     const x0 = GAME_WIDTH / 2 - w / 2;
     const y0 = 196;
     const clay = currentDesign() === 'clay' && this.textures.exists('clay-cream');
@@ -254,7 +254,7 @@ export class MenuScene extends Phaser.Scene {
       parts.push(t);
     });
     parts.push(line(y0 + 104, L('Thanks for playtesting', 'Спасибо за тестирование'), 20, true));
-    [L('Andrey Biba', 'Андрей Биба'), L('Olesya Biba', 'Олеся Биба'), L('Polina Ermilova', 'Полина Ермилова')].forEach((who, i) => parts.push(line(y0 + 128 + i * 22, who, 19)));
+    [L('Andrey Biba', 'Андрей Биба'), L('Olesya Biba', 'Олеся Биба'), L('Polina Ermilova', 'Полина Ермилова'), L('Roman Soldatov', 'Роман Солдатов')].forEach((who, i) => parts.push(line(y0 + 128 + i * 22, who, 19)));
     parts.push(
       this.button(GAME_WIDTH / 2, y0 + h + 40, L('Back', 'Назад'), '#9aa678', () => {
         for (const p of parts) p.destroy();
