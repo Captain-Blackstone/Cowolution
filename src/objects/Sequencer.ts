@@ -1,7 +1,7 @@
 // `tr` (the game's L): paintedLab has its own local `L` (the lab picture's layout)
 import { L as tr, RU, count } from '../lang';
 import { clayText } from '../ui/clayText';
-import { currentDesign } from '../art';
+import { currentDesign, hasArt } from '../art';
 import Phaser from 'phaser';
 import { onTap } from '../tap';
 import { LAB_PICTURE, LAB_PICTURE_PAINTED, SEQUENCER_STYLE, SEQUENCING_MS, SEQUENCING_PRICE } from '../config';
@@ -82,7 +82,7 @@ export class Sequencer extends Phaser.GameObjects.Container {
     // The painted lab when the art is loaded, else drawn in the style chosen in config (SEQUENCER_STYLE).
     const draw = scene.textures.exists('backdrop-spring')
       ? backdropLab
-      : scene.textures.exists('lab-open')
+      : hasArt('lab-open') // (in Russian only the lab-…-ru pictures are loaded: see art.ts)
         ? paintedLab
         : SEQUENCER_STYLE === 'foreign'
           ? sequencerForeign

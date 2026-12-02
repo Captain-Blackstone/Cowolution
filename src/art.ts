@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
 import { ART as ART_CLAY } from './artManifest';
 import { ART_PAINTED } from './artManifestPainted';
-import type { SeasonName } from './seasons';
+import { seasonWeights, type SeasonName } from './seasons';
+import { realToday } from './calendar';
+import { RU } from './lang';
 
 /** The two looks of the game, chosen in the main menu (remembered in this browser). */
 export type Design = 'clay' | 'painted';
@@ -38,8 +40,9 @@ if (typeof document !== 'undefined') document.body.classList.toggle('design-pain
  */
 export function preloadArt(scene: Phaser.Scene, only?: readonly string[]): void {
   const base = import.meta.env.BASE_URL ?? '/';
+  const skip = notNeededNow();
   for (const a of ART) {
-    if (only && !only.includes(a.key)) continue;
+    if (only ? !only.includes(a.key) : skip.has(a.key)) continue;
     if (!scene.textures.exists(a.key)) loadArtImage(scene, a.key, `${base}${ART_DIR}/${a.file}`);
   }
   // the sequenced animals' ear tag (not in the manifests: made by mockups/ear-tag/make_ear_tag.py, both designs)
@@ -96,6 +99,30 @@ export function loadArtImage(scene: Phaser.Scene, key: string, url: string): voi
   const w = webp(url);
   if (w !== url) originals.set(key, url);
   load.image(key, w);
+}
+
+/**
+ * Art left out of the first load (less to download before the menu):
+ * - the other language's pictures (the page reloads when the language changes): in Russian the English DNA lab signs,
+ *   title and judges, in English the Russian ones;
+ * - the field pictures of the seasons it isn't now (the menu shows today's season; the farm loads the season it needs
+ *   itself, see GameScene, and a season picture not loaded yet is simply not shown, see SeasonalImages.set).
+ */
+function notNeededNow(): Set<string> {
+  const keys = new Set(ART.map((a) => a.key));
+  const skip = new Set<string>();
+  for (const k of keys) {
+    if (RU ? keys.has(`${k}-ru`) || /^(clay-)?judge-(duck|mayor|granny|painter)$/.test(k) : /(-ru$|-ru-)/.test(k)) skip.add(k);
+  }
+  const today = realToday();
+  const w = seasonWeights(today.month, today.day);
+  for (const s of Object.keys(w) as SeasonName[]) if (w[s] <= 0.001) skip.add(`ground-${s}`);
+  return skip;
+}
+
+/** Is there art for this key (loaded or not yet)? */
+export function hasArt(key: string): boolean {
+  return ART.some((a) => a.key === key);
 }
 
 /** Where a picture's file is (its WebP copy, for loading it again later), or null if it isn't art. */
@@ -194,6 +221,17 @@ export class SeasonalImages {
       return;
     }
     // Opaque pictures: drawn bottom to top; each layer's alpha is its share of what is left, so the mix adds up.
+    // A season whose picture isn't loaded yet counts as nothing; if none of the wanted ones is, a loaded one stands in.
+    const loaded = (s: SeasonName) => this.images[s].texture.key !== '__MISSING';
+    if (order.some((s) => w[s] > 0.001 && !loaded(s))) {
+      const ww = { ...w };
+      for (const s of order) if (!loaded(s)) ww[s] = 0;
+      if (order.every((s) => ww[s] <= 0.001)) {
+        const stand = order.find(loaded);
+        if (stand) ww[stand] = 1;
+      }
+      w = ww;
+    }
     let shown = 0;
     for (const s of order) {
       const share = w[s];

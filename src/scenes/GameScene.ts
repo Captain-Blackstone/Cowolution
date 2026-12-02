@@ -4,7 +4,7 @@ import { clayText, startClayDom, startClayTips, type ClayText } from '../ui/clay
 import { startClaySelects } from '../ui/claySelect';
 import { BIG_HERD, BIG_HERD_TIP, COSTLY_STAFF_TIP, FEW_ANIMALS, FEW_ANIMALS_TIP, MANY_BULLS, MANY_BULLS_TIP, type UrgentTip } from '../roosterTips';
 import { HOTKEYS } from '../hotkeys';
-import { currentDesign, loadArtImage } from '../art';
+import { currentDesign, hasArt, loadArtImage } from '../art';
 import { ClayBirch, hasClayBirches } from '../objects/ClayBirch';
 import Phaser from 'phaser';
 import { PALETTE } from '../palette';
@@ -423,7 +423,7 @@ export class GameScene extends Phaser.Scene {
       (sample) => this.finishSequencing(sample),
       () => this.openRecords(),
     );
-    this.office = new Office(this, OFFICE, () => this.openOffice(), this.textures.exists('lab-open') ? (open) => this.sequencer.setOfficeOpen(open) : undefined);
+    this.office = new Office(this, OFFICE, () => this.openOffice(), hasArt('lab-open') ? (open) => this.sequencer.setOfficeOpen(open) : undefined);
     this.guessDrafts = new GuessDrafts(this.geneGuesses);
     this.sequencingRecords = new SequencingRecords(this, {
       records: () => this.sequenceRecords,
@@ -3508,7 +3508,8 @@ export class GameScene extends Phaser.Scene {
       this.ground.each((img) => img.setOrigin(0).setDisplaySize(GAME_WIDTH, GAME_HEIGHT));
       return;
     }
-    if (this.textures.exists('ground-spring')) {
+    if (hasArt('ground-spring')) {
+      // the season pictures the date needs are loaded as they are needed (updateGround)
       this.groundKeys = seasonKeys('ground');
       this.ground = new SeasonalImages(this, 0, 0, this.groundKeys, -1000);
       this.ground.each((img) => img.setOrigin(0).setDisplaySize(GAME_WIDTH, GAME_HEIGHT));

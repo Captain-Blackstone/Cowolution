@@ -9,7 +9,7 @@ import { css, PALETTE } from '../palette';
 import { drawBirch } from '../objects/Birch';
 import { BakedLayer, makeMeadow, paintMeadow } from '../objects/meadow';
 import { seasonLook, seasonWeights, type SeasonLook, type SeasonName } from '../seasons';
-import { currentDesign, preloadArt, SeasonalImages, sizeArt, switchDesign } from '../art';
+import { currentDesign, hasArt, preloadArt, SeasonalImages, sizeArt, switchDesign } from '../art';
 import { realToday } from '../calendar';
 import { seedFromString } from '../genetics/rng';
 import { START_PART_KEY, TUTORIAL_PARTS, type TutorialPart } from '../tutorial/parts';
@@ -390,8 +390,8 @@ export class MenuScene extends Phaser.Scene {
 
   /** The same meadow as the farm: grass tufts, warm wildflowers, two birches. */
   private drawMeadow(look: SeasonLook, weights: Record<SeasonName, number>): void {
-    if (this.textures.exists('ground-spring')) {
-      // the painted field and birches, in today's season
+    if (hasArt('ground-spring')) {
+      // the painted field and birches, in today's season (only today's season's picture is loaded: see art.ts)
       const keys = (p: string) => ({ spring: `${p}-spring`, summer: `${p}-summer`, autumn: `${p}-autumn`, winter: `${p}-winter` });
       const ground = new SeasonalImages(this, 0, 0, keys('ground'), -10);
       ground.each((img) => img.setOrigin(0).setDisplaySize(GAME_WIDTH, GAME_HEIGHT));
