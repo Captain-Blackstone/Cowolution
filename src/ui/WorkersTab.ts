@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { ANALYST_SALARY, FEEDING_SALARY_EXTRA, FEEDING_UPGRADE_PRICE, MAX_WORKERS, RECORDS_SALARY_EXTRA, RECORDS_UPGRADE_PRICE, WORKER_SALARY } from '../config';
+import { HOTKEYS } from '../hotkeys';
 import { L, plural } from '../lang';
 import { MARKET_FONT, marketButton, type MarketPage, type PageArea } from './marketKit';
 
@@ -42,6 +43,8 @@ interface Row {
   bg: Phaser.GameObjects.Rectangle;
   icon: Phaser.GameObjects.Image;
   name: Phaser.GameObjects.Text;
+  /** After the name of a collector taught to feed: how to mark her feeding spots. */
+  feedHint: Phaser.GameObjects.Text;
   info: Phaser.GameObjects.Text;
   teach: Phaser.GameObjects.Text;
   /** Teach feeding (auto-feeding), under the record-keeping button. */
@@ -129,6 +132,7 @@ export class WorkersTab implements MarketPage {
         bg: scene.add.rectangle(x, ry, width, 52, 0xfaf6ed).setOrigin(0).setStrokeStyle(2, 0xcac4b9),
         icon: scene.add.image(x + 26, ry + 26, 'worker').setScale(1),
         name: scene.add.text(x + 50, ry + 7, '', { fontFamily: MARKET_FONT, fontSize: '16px', color: '#3e3733', fontStyle: 'bold' }),
+        feedHint: scene.add.text(x + 50, ry + 10, '', { fontFamily: MARKET_FONT, fontSize: '12px', color: '#7a6450', fontStyle: 'italic' }),
         info: scene.add.text(x + 50, ry + 29, '', { fontFamily: MARKET_FONT, fontSize: '13px', color: '#514843' }),
         teach: marketButton(
           scene,
@@ -155,7 +159,7 @@ export class WorkersTab implements MarketPage {
       row.teachFeed.setFontSize(12).setY(ry + 27).setX(row.fire.x - row.fire.displayWidth - 10);
       row.info.setWordWrapWidth(row.teach.x - Math.max(row.teach.displayWidth, row.teachFeed.displayWidth) - 12 - (x + 50));
       this.rows.push(row);
-      items.push(row.bg, row.icon, row.name, row.info, row.teach, row.teachFeed, row.fire);
+      items.push(row.bg, row.icon, row.name, row.feedHint, row.info, row.teach, row.teachFeed, row.fire);
     }
     this.payday = scene.add.text(x, listY + 26 + MAX_WORKERS * 58 + 6, '', { fontFamily: MARKET_FONT, fontSize: '14px', color: '#3e3632' });
     items.push(this.payday);
@@ -190,8 +194,21 @@ export class WorkersTab implements MarketPage {
       for (const o of [row.bg, row.icon, row.name, row.info, row.fire]) o.setVisible(!!w);
       row.teach.setVisible(!!w && !w.keepsRecords);
       row.teachFeed.setVisible(!!w && !w.feeds);
+      row.feedHint.setVisible(!!w && w.feeds);
       if (!w) return;
       row.name.setText(w.name);
+      if (w.feeds) {
+        // after her name, shrunk if needed to end before the buttons on the right
+        row.feedHint
+          .setText(L(
+            `— feeding spots: hay (${HOTKEYS.food.label}), then Shift+click the pasture`,
+            `— места кормёжки: сено (${HOTKEYS.food.label}), затем Shift+ЛКМ по пастбищу`,
+          ))
+          .setScale(1)
+          .setX(row.name.x + row.name.width + 8);
+        const right = (w.keepsRecords ? row.fire.x - row.fire.displayWidth : row.teach.x - row.teach.displayWidth) - 10;
+        row.feedHint.setScale(Math.min(1, (right - row.feedHint.x) / Math.max(1, row.feedHint.width)));
+      }
       const extras = [!w.keepsRecords ? L(`records +${RECORDS_SALARY_EXTRA}`, `записи +${RECORDS_SALARY_EXTRA}`) : '', !w.feeds ? L(`feeding +${FEEDING_SALARY_EXTRA}`, `кормление +${FEEDING_SALARY_EXTRA}`) : '']
         .filter(Boolean)
         .join(', ');

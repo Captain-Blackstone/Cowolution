@@ -42,6 +42,8 @@ const RIGHT = CLAY_LAYOUT
 
 /** A number on the bar: clay digits (a bitmap font) in the clay look, else plain text. */
 type Num = Phaser.GameObjects.Text | Phaser.GameObjects.BitmapText;
+/** The coin counter's colour while the farm is in debt (a warm red that still reads on the wooden plate). */
+const DEBT_TINT = 0xff6a50;
 
 export interface HudActions {
   /** Open the market on its Sell tab (milk / meat counters). */
@@ -283,8 +285,11 @@ export class Hud {
     this.setCount(this.meatText, this.meatIcon, n);
   }
 
+  /** The coin counter; in debt (an event's fine can take the coins below zero) it turns red. */
   setCoins(n: number): void {
     this.setCount(this.coinText, this.coinIcon, n, compact(n));
+    if (n < 0) this.coinText.setTint(DEBT_TINT);
+    else this.coinText.clearTint();
   }
 
   private hayTip = '';
@@ -459,6 +464,7 @@ export class Hud {
 
 /** Short form for big numbers so they fit the counter: 9999, 12.5k, 1.2M. */
 function compact(n: number): string {
+  if (n < 0) return `-${compact(-n)}`;
   if (n < 10_000) return String(n);
   if (n < 1_000_000) return `${(n / 1000).toFixed(n < 100_000 ? 1 : 0)}${L('k', 'к')}`;
   return `${(n / 1_000_000).toFixed(1)}${L('M', 'М')}`;

@@ -106,7 +106,7 @@ export class PositionEditor {
       <label class="seqres__field seqres__field--notes">${L('Notes', 'Заметки')} <input type="text" data-notes maxlength="200" placeholder="${L('anything else about this position…', 'что ещё известно об этой позиции…')}" /></label>
       <div class="seqres__save">
         <span class="seqres__draftstate"></span>
-        <button type="button" data-action="discard">${L('Discard', 'Отменить')}</button>
+        <button type="button" data-action="discard">${L('Discard', 'Сбросить')}</button>
         <button type="button" data-action="save">${L('Save to notebook', 'Сохранить в блокнот')}</button>
       </div>`;
     const q = <T extends Element>(sel: string) => this.el.querySelector<T>(sel)!;

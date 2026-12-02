@@ -429,6 +429,7 @@ export class GameScene extends Phaser.Scene {
       records: () => this.sequenceRecords,
       nameOf: (id) => this.displayName(id).replace(/ †$/, ''),
       isAlive: (id) => this.animals.some((a) => a.id === id),
+      growth: (id) => this.animals.find((a) => a.id === id)?.growthProgress ?? null,
       drafts: this.guessDrafts,
       measurements: () => {
         type Row = { fat: string | null; milk: string | null; meat: string | null; stillborn: string | null; fatValue: number | null; milkMs: number | null; meatValue: number | null; stillbornValue: number | null };

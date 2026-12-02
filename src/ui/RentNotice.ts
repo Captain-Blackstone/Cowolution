@@ -47,8 +47,11 @@ export class RentNotice {
       .setDepth(HUD_DEPTH + 5)
       .setSize(W, H)
       .setVisible(false);
-    // the click area covers the board (a container's hit area starts at its top-left corner when it has a size)
-    this.box.setInteractive(new Phaser.Geom.Rectangle(-W / 2, 0, W, H), Phaser.Geom.Rectangle.Contains);
+    // The click area covers the board, which spans x −W/2…W/2 and y 0…H around the container's position (the nails).
+    // Phaser measures a sized container's hit area from (−W/2, −H/2), i.e. it adds its display origin (W/2, H/2) to
+    // the local point — so the board is the rectangle (0, H/2, W, H) here. Before, the area sat half a board too far
+    // left and up, over the grass, and clicks on milk lying just above the notice opened the newspaper.
+    this.box.setInteractive(new Phaser.Geom.Rectangle(0, H / 2, W, H), Phaser.Geom.Rectangle.Contains);
     this.box.input!.cursor = 'pointer';
     this.box.on('pointerdown', (p: Phaser.Input.Pointer) => p.leftButtonDown() && onClick());
   }

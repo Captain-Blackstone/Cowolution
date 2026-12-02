@@ -1,6 +1,6 @@
-import { L, count } from '../lang';
+import { L } from '../lang';
 import Phaser from 'phaser';
-import { BULL_SCALE, COW_SCALE, GAME_HEIGHT, GAME_WIDTH, HUD_DEPTH, MAX_NAME_LENGTH } from '../config';
+import { BULL_SCALE, CALF_SCALE, COW_SCALE, GAME_HEIGHT, GAME_WIDTH, HUD_DEPTH, MAX_NAME_LENGTH } from '../config';
 import { NUM_LOCI, type Base } from '../genetics/genome';
 import { AFFECTS_OPTIONS } from '../guesses';
 import { coatIsPatched, coatMainColor } from '../genetics/coat';
@@ -8,7 +8,6 @@ import { cowTexture, textureDataUrl } from '../textures';
 import { PositionEditor, type GuessDrafts } from './PositionEditor';
 import type { CoatColor } from '../genetics/traits';
 import { drawnSize, type Sex } from '../objects/Animal';
-import { sequencingCost } from '../objects/Sequencer';
 import { isTextEntry, keepKeyInWindow } from './keys';
 
 /** What the sequencer has read of one animal's genotype, merged over all its runs. */
@@ -69,15 +68,24 @@ const isPatched = coatIsPatched;
  */
 const LOOK_MAX_W = 58;
 const BIGGEST = BULL_SCALE * 1.25;
-/** How big the animal really is on the field (bulls are bigger); used for the picture and the Size sort. */
-const realSize = (r: SequenceRecord) => (r.sex === 'male' ? BULL_SCALE : COW_SCALE) * drawnSize(r.size);
-const lookWidth = (r: SequenceRecord) => Math.round(LOOK_MAX_W * Math.min(1, realSize(r) / BIGGEST) ** 0.7);
+/**
+ * How big the animal is on the field right now (bulls are bigger, calves are still growing); used for the picture
+ * and the Size sort. `growth` is a calf's progress 0…1, null for a grown-up (or dead) animal — the same scale
+ * Animal.applyScale draws it at, so a small calf never sorts above a huge bull.
+ */
+const realSize = (r: SequenceRecord, growth: number | null) => {
+  const adult = (r.sex === 'male' ? BULL_SCALE : COW_SCALE) * drawnSize(r.size);
+  return growth === null ? adult : CALF_SCALE + (adult - CALF_SCALE) * growth;
+};
+const lookWidth = (size: number) => Math.round(LOOK_MAX_W * Math.min(1, size / BIGGEST) ** 0.7);
 
 export interface SequencingRecordsOptions {
   records(): readonly SequenceRecord[];
   /** Name of an animal, living or not ("Daisy", or "Cow #3" if unnamed). */
   nameOf(animalId: number): string;
   isAlive(animalId: number): boolean;
+  /** A living calf's growth, 0…1; null for a grown-up animal or one no longer on the farm. */
+  growth(animalId: number): number | null;
   /** Unsaved guesses, shared with the analyst's office (saved ones go to the notebook's Gene guesses). */
   drafts: GuessDrafts;
   /**
@@ -139,6 +147,9 @@ export class SequencingRecords {
   /** Which animals the table shows: all, only cows, or only bulls. */
   private sexShown: 'all' | Sex = 'all';
   private hideDead = false;
+  /** The genotype filter: per position, '' (any), one base (at least one copy) or two (exactly that pair, any order). */
+  private readonly geno: string[] = Array(NUM_LOCI).fill('');
+  private readonly genoMenu: HTMLDetailsElement;
   /** The row being dragged by its grip, if any. */
   private draggedRow: HTMLTableRowElement | null = null;
   /** Bases in the cell the player clicked (highlighted in the editor), if any. */
@@ -186,10 +197,21 @@ export class SequencingRecords {
                 ${MEASURE_COLS.map((c) => `<label><input type="checkbox" data-col="${c.key}" /> ${c.label}</label>`).join('')}
               </div>
             </details>
-            <span class="seqres__show">${L('Show:', 'Показать:')}
+            <details class="seqres__menu seqres__geno" data-geno-menu>
+              <summary title="${L('Show only animals with these alleles', 'Показать только животных с этими аллелями')}"><span data-geno-label>${L('Genotype', 'Генотип')}</span> ▾</summary>
+              <div class="seqres__colsmenu seqres__genomenu">
+                <div class="seqres__genohint">${L(
+                  'Type alleles at the positions you want. One letter (A): at least one copy, whatever the other. Two (AG): exactly this pair, in any order. Empty: any.',
+                  'Введите аллели в нужных позициях. Одна буква (A): хотя бы одна копия, вторая любая. Две (AG): ровно эта пара, в любом порядке. Пусто: любые.',
+                )}</div>
+                <div class="seqres__genogrid">${Array.from({ length: NUM_LOCI }, (_, i) => `<label><span>${i + 1}</span><input type="text" maxlength="2" spellcheck="false" autocomplete="off" data-geno="${i}" /></label>`).join('')}</div>
+                <button type="button" data-geno-clear>${L('Clear', 'Сбросить')}</button>
+              </div>
+            </details>
+            <span class="seqres__show">
               <button type="button" data-sex="all" class="is-active">${L('All', 'Всех')}</button><button type="button" data-sex="female">${L('Cows', 'Коров')}</button><button type="button" data-sex="male">${L('Bulls', 'Быков')}</button>
             </span>
-            <label class="seqres__hidedead"><input type="checkbox" data-hide-dead /> ${L('Hide dead', 'Скрыть выбывших')}</label>
+            <label class="seqres__hidedead" title="${L('Dead animals are shown — click to hide them', 'Мёртвые животные показаны — нажмите, чтобы скрыть')}"><input type="checkbox" data-hide-dead /><span class="seqres__nograve"><img data-grave-icon alt="${L('Hide dead', 'Скрыть мёртвых')}" /></span></label>
           </div>
           <button type="button" class="seqres__close" title="${L('Close (Esc)', 'Закрыть (Esc)')}">✕</button>
         </div>
@@ -199,14 +221,7 @@ export class SequencingRecords {
             <tbody></tbody>
           </table>
         </div>
-        <div class="seqres__foot">${L(
-          `Drag an animal onto the DNA lab to read more positions — ${sequencingCost(1)} coins each.
-          Your guesses here stay a draft until you press <b>Save to notebook</b> (the notebook's Gene guesses are your
-          current knowledge). The analyst's plots are in the <b>Analyst's office</b> (<kbd>A</kbd>).`,
-          `Перетащите животное на ДНК-лабораторию, чтобы прочитать новые позиции, — ${count(sequencingCost(1), '', '', 'монета', 'монеты', 'монет')} за каждую.
-          Ваши догадки остаются черновиком, пока вы не нажмёте <b>Сохранить в блокнот</b> (Догадки о генах в блокноте — это
-          ваши текущие знания). Графики аналитика — в <b>кабинете аналитика</b> (<kbd>A</kbd>).`,
-        )}</div>
+        <div class="seqres__foot"></div>
       </div>`;
     this.card = el.querySelector('.seqres__card')!;
     this.editor = new PositionEditor(opts.drafts);
@@ -222,10 +237,40 @@ export class SequencingRecords {
         this.refresh();
       });
     }
+    // The genotype filter: letters typed per position (Latin, or the Cyrillic look-alikes on a Russian keyboard).
+    this.genoMenu = el.querySelector<HTMLDetailsElement>('[data-geno-menu]')!;
+    const toBases = (v: string) =>
+      v
+        .toUpperCase()
+        .replace(/А/g, 'A')
+        .replace(/С/g, 'C')
+        .replace(/Т/g, 'T')
+        .replace(/Г/g, 'G')
+        .replace(/[^ACGT]/g, '')
+        .slice(0, 2);
+    for (const box of el.querySelectorAll<HTMLInputElement>('[data-geno]')) {
+      box.addEventListener('input', () => {
+        const v = toBases(box.value);
+        if (box.value !== v) box.value = v;
+        this.geno[Number(box.dataset.geno)] = v;
+        this.refresh();
+      });
+    }
+    el.querySelector('[data-geno-clear]')!.addEventListener('click', () => {
+      this.geno.fill('');
+      el.querySelectorAll<HTMLInputElement>('[data-geno]').forEach((b) => (b.value = ''));
+      this.refresh();
+    });
+    // Hiding animals that are gone (sold, slaughtered, dead): the checkbox shows the field's grave instead of a word.
+    const grave = el.querySelector<HTMLImageElement>('[data-grave-icon]')!;
+    if (scene.textures.exists('grave')) grave.src = textureDataUrl(scene, 'grave');
     // Hiding animals that are gone (sold, slaughtered, dead).
     const hideDead = el.querySelector<HTMLInputElement>('[data-hide-dead]')!;
     hideDead.addEventListener('change', () => {
       this.hideDead = hideDead.checked;
+      hideDead.parentElement!.title = hideDead.checked
+        ? L('Dead animals are hidden — click to show them', 'Мёртвые животные скрыты — нажмите, чтобы показать')
+        : L('Dead animals are shown — click to hide them', 'Мёртвые животные показаны — нажмите, чтобы скрыть');
       this.refresh();
     });
 
@@ -351,12 +396,26 @@ export class SequencingRecords {
     for (let i = 0; i < NUM_LOCI; i++) this.renderHeaderTag(i);
   }
 
+  /** Does an animal's DNA fit the genotype filter? Positions not read yet don't fit a position that is typed. */
+  private genoMatches(loci: readonly (readonly [Base, Base] | null)[]): boolean {
+    return this.geno.every((want, i) => {
+      if (!want) return true;
+      const pair = loci[i];
+      if (!pair) return false;
+      if (want.length === 1) return pair.includes(want as Base);
+      return [...pair].sort().join('') === [...want].sort().join('');
+    });
+  }
+
   refresh(): void {
     if (!this.isOpen) return;
     const all = this.opts.records();
     const records = this.sorted(
-      all.filter((r) => (this.sexShown === 'all' || r.sex === this.sexShown) && !(this.hideDead && !this.opts.isAlive(r.animalId))),
+      all.filter((r) => (this.sexShown === 'all' || r.sex === this.sexShown) && !(this.hideDead && !this.opts.isAlive(r.animalId)) && this.genoMatches(r.loci)),
     );
+    const genoCount = this.geno.filter(Boolean).length;
+    this.genoMenu.querySelector('[data-geno-label]')!.textContent = L('Genotype', 'Генотип') + (genoCount ? ` (${genoCount})` : '');
+    this.genoMenu.classList.toggle('is-filtering', genoCount > 0);
     this.sortSelect.querySelector('[data-sort-label]')!.textContent = SORTS.find((o) => o.key === this.sortKey)!.label;
     for (const b of this.sortSelect.querySelectorAll<HTMLElement>('[data-sort]')) b.classList.toggle('is-active', b.dataset.sort === this.sortKey);
     this.sortDir.textContent = this.sortReversed ? '↑' : '↓';
@@ -365,7 +424,9 @@ export class SequencingRecords {
     if (records.length === 0) {
       this.body.innerHTML = `<tr><td class="seqres__empty" colspan="${NUM_LOCI + 3 + this.columns.size}">${
         all.length
-          ? L('Every sequenced animal is hidden — show All, or untick "Hide dead", to see them.', 'Все секвенированные животные скрыты — выберите «Всех» или снимите «Скрыть выбывших».')
+          ? this.geno.some(Boolean)
+            ? L('No animal has this genotype (animals not sequenced at a position you typed are left out).', 'Ни у одного животного нет такого генотипа (животные, у которых эта позиция не прочитана, не показываются).')
+            : L('Every sequenced animal is hidden — show All, or click the crossed-out grave to show the dead.', 'Все секвенированные животные скрыты — выберите «Всех» или нажмите на зачёркнутую могилу, чтобы показать мёртвых.')
           : L('No animals sequenced yet. Drag an animal onto the DNA lab to read its DNA.', 'Пока никто не секвенирован. Перетащите животное на ДНК-лабораторию, чтобы прочитать его ДНК.')
       }</td></tr>`;
     }
@@ -379,7 +440,7 @@ export class SequencingRecords {
       tr.innerHTML =
         `<th class="seqres__animal${alive ? '' : ' is-gone'}">
            <span class="seqres__grip" title="${L('Drag to reorder', 'Перетащите, чтобы переставить')}">⠿</span><span class="seqres__sex">${r.sex === 'female' ? '♀' : '♂'}</span> <span class="seqres__name"${alive ? ` title="${L('Double-click to rename', 'Двойное нажатие ЛКМ — переименовать')}"` : ''}>${escapeHtml(this.opts.nameOf(r.animalId))}</span>${alive ? `<button type="button" class="seqres__rename" title="${L('Rename', 'Переименовать')}">✎</button>` : ' †'}</th>` +
-        `<td class="seqres__looks"><img src="${this.portrait(r.coat, r.sex)}" alt="" style="width:${lookWidth(r)}px"></td>` +
+        `<td class="seqres__looks"><img src="${this.portrait(r.coat, r.sex)}" alt="" style="width:${lookWidth(realSize(r, this.opts.growth(r.animalId)))}px"></td>` +
         MEASURE_COLS.filter((c) => this.columns.has(c.key)).map((c) => cell(m?.[c.key])).join('') +
         `<td class="seqres__chr"><span>1</span><span>2</span></td>` +
         // Chromosome 1's base on top, chromosome 2's below: read whole chromosomes along each line.
@@ -460,7 +521,7 @@ export class SequencingRecords {
       // Animals not placed yet (newly sequenced) come first, newest on top.
       manual: (a, b) => this.manualOrder.indexOf(a.animalId) - this.manualOrder.indexOf(b.animalId),
       name: (a, b) => name(a).localeCompare(name(b), undefined, { numeric: true }),
-      size: (a, b) => realSize(b) - realSize(a), // largest first, as drawn
+      size: (a, b) => realSize(b, this.opts.growth(b.animalId)) - realSize(a, this.opts.growth(a.animalId)), // largest first, as drawn now
       color: (a, b) => color(a) - color(b) || patched(b) - patched(a), // by main color: black, brown, red, white; solid first
       patches: (a, b) => patched(a) - patched(b) || color(a) - color(b), // patched first
       // (the measured traits are sorted below)

@@ -830,6 +830,8 @@ export class FarmEvents {
           reward: L(`${bonus} coins per calf`, `${coinsRu(bonus)} за телёнка`),
           endDay: until(EVENT_DAYS),
           onBirth: (alive) => {
+            // the fine is taken even when the coins don't cover it: the farm goes into debt (the counter turns red,
+            // and nothing can be bought until it is paid off, since every purchase checks the coins first)
             const amount = alive ? bonus : -fine;
             ev.earned += amount;
             ev.notes.push(

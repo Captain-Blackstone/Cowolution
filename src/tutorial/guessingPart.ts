@@ -67,26 +67,9 @@ export function guessingSteps(host: GuessingHost, pics: HelpPictures): TutorialS
     if (!w || (w.locus === L().lethal.locus && w.base === L().lethal.base)) return '';
     const { twice, missing } = host.lethalCheck(w.locus, w.base);
     const parts: string[] = [];
-    if (missing.length) {
-      const list = missing
-        .map((m) => {
-          const pair = `${m.mother} × ${m.father}`;
-          return m.who === 'both'
-            ? tr(`${pair} (neither parent)`, `${pair} (ни у кого из родителей)`)
-            : m.who === 'mother'
-              ? tr(`${pair} (the mother)`, `${pair} (у матери)`)
-              : tr(`${pair} (the father)`, `${pair} (у отца)`);
-        })
-        .join(', ');
-      parts.push(
-        tr(
-          `In some pairs that lost a calf, a parent doesn't carry ${b(w.base)} at this position: ${list}. A calf dies only ` +
-            'when it gets the lethal allele from both parents, so in every such pair both parents must carry it.',
-          `В некоторых парах, потерявших телёнка, у одного из родителей нет ${b(w.base)} в этой позиции: ${list}. Телёнок ` +
-            'гибнет, только если получил летальный аллель от обоих родителей, поэтому в каждой такой паре он должен быть у обоих.',
-        ),
-      );
-    }
+    // Two living animals with the allele twice rule it out for good; a pair whose parents don't both carry it only
+    // means that pair lost its calf to another gene (a lethal allele can still sit here), but in this example every
+    // pair lost calves to the same gene, so the position asked for is one that fits all the pairs.
     if (twice > 0)
       parts.push(
         tr(
@@ -96,14 +79,35 @@ export function guessingSteps(host: GuessingHost, pics: HelpPictures): TutorialS
             '(в счётчике внизу не 0). А с двумя копиями летального аллеля телёнок живым не рождается.',
         ),
       );
+    if (missing.length && twice === 0) {
+      const list = missing
+        .map((m) => {
+          const pair = `${m.mother} × ${m.father}`;
+          return m.who === 'both'
+            ? tr(`${pair}: neither parent carries ${b(w.base)} here`, `${pair}: ни у кого из родителей нет ${b(w.base)} в этой позиции`)
+            : m.who === 'mother'
+              ? tr(`${pair}: the mother doesn't carry ${b(w.base)} here`, `${pair}: у матери нет ${b(w.base)} в этой позиции`)
+              : tr(`${pair}: the father doesn't carry ${b(w.base)} here`, `${pair}: у отца нет ${b(w.base)} в этой позиции`);
+        })
+        .join('; ');
+      parts.push(
+        tr(
+          `It doesn't explain every pair's loss. ${list}, so ${missing.length === 1 ? 'that calf' : 'those calves'} died ` +
+            'because of another gene. In this example all the pairs lost calves because of the same gene: find the position ' +
+            'where both parents in every pair carry the same allele.',
+          `Она объясняет не все потери. ${list}, значит, ${missing.length === 1 ? 'этот телёнок погиб' : 'эти телята погибли'} ` +
+            'из-за другого гена. В этом примере все пары потеряли телят из-за одного и того же гена: ищите позицию, где в каждой ' +
+            'паре оба родителя несут один и тот же аллель.',
+        ),
+      );
+    }
     if (!parts.length)
       parts.push(tr('This position fits some pairs, but not all of them. Look for one that fits every pair.', 'Эта позиция подходит не всем парам. Ищите ту, что подходит каждой.'));
-    return (
-      `<div class="tut-wrong"><div class="tut-wrong__head">${tr(
-        `Not quite: position ${pos(w.locus)}, allele ${b(w.base)} can't be the lethal one.`,
-        `Не совсем: позиция ${pos(w.locus)}, аллель ${b(w.base)} не может быть летальным.`,
-      )}</div>${parts.map((p) => `<p>${p}</p>`).join('')}<p>${tr('Try another position.', 'Попробуйте другую позицию.')}</p></div>`
-    );
+    const head =
+      twice > 0
+        ? tr(`Not quite: position ${pos(w.locus)}, allele ${b(w.base)} can't be lethal.`, `Не совсем: позиция ${pos(w.locus)}, аллель ${b(w.base)} не может быть летальным.`)
+        : tr(`Not quite: position ${pos(w.locus)}, allele ${b(w.base)} isn't the one these pairs share.`, `Не совсем: позиция ${pos(w.locus)}, аллель ${b(w.base)} — не общий для всех этих пар.`);
+    return `<div class="tut-wrong"><div class="tut-wrong__head">${head}</div>${parts.map((p) => `<p>${p}</p>`).join('')}<p>${tr('Try another position.', 'Попробуйте другую позицию.')}</p></div>`;
   };
   const rec = () => host.records;
   const off = () => host.office;
@@ -138,12 +142,12 @@ export function guessingSteps(host: GuessingHost, pics: HelpPictures): TutorialS
         tr(
           `The farm's previous owner left their records: ${herdSize} animals, every one fully sequenced, and the whole ` +
             'breeding history, stillborn calves included. ' +
-            'Three examples follow: a coat color, a lethal gene and an additive trait. Each ends with a guess ' +
-            'written in your notebook.',
+            'We will work through three examples on this data: a coat color, a lethal gene and one additive trait. At the end ' +
+            `we will write all the guesses into the field notebook ${icon('notebook')}.`,
           `Предыдущий владелец фермы оставил записи: ${herdSize} ${plural(herdSize, 'животное', 'животных', 'животных')}, ` +
             'все полностью секвенированы, и всю историю скрещиваний, включая выкидыши. ' +
-            'Дальше три примера: масть, летальный ген и количественный признак. Каждый заканчивается догадкой ' +
-            'в вашем блокноте.',
+            'На этих данных мы разберём три примера: масть, летальный ген и один количественный признак. В конце мы занесём ' +
+            `все догадки в полевой блокнот ${icon('notebook')}.`,
         ),
     },
     {
@@ -159,8 +163,8 @@ export function guessingSteps(host: GuessingHost, pics: HelpPictures): TutorialS
           ? tr(
               'Each row is an animal (the previous owner\'s are marked † — they are gone now), with its picture. Each ' +
                 'column is a DNA position, with the animal\'s two alleles there.',
-              'Каждая строка — животное с его картинкой (животные предыдущего владельца помечены †, их уже нет). ' +
-                'Каждый столбец — позиция ДНК и два аллеля животного в ней.',
+              'В каждой строке отображается геном одного животного и его внешний вид (животные предыдущего владельца помечены †, ' +
+                'их уже нет). Каждый столбец показывает позицию ДНК и два аллеля животного в ней.',
             )
           : openRecords,
       target: () => (rec().isOpen ? rec().find('.seqres__tablewrap') : seqTarget()),
@@ -173,7 +177,7 @@ export function guessingSteps(host: GuessingHost, pics: HelpPictures): TutorialS
           ? tr(
               'Red is recessive: a red animal has two red alleles. To see the red animals together, pick ' +
                 'Color in the Sort by menu.',
-              'Рыжая масть рецессивна: у рыжего животного два рыжих аллеля. Чтобы собрать рыжих вместе, ' +
+              'Рыжая масть рецессивна: у рыжего животного два рыжих аллеля. Чтобы собрать рыжих особей вместе, ' +
                 'выберите «Масть» в меню «Порядок».',
             )
           : openRecords,
@@ -200,8 +204,8 @@ export function guessingSteps(host: GuessingHost, pics: HelpPictures): TutorialS
                 'animal has that allele twice (they may have it once: it is hidden). Click that column.</p>',
               `У гена пигмента есть доминантные и рецессивные аллели. Правила доминирования: чёрный ${cow('black')} > ` +
                 `бурый ${cow('brown')} > рыжий ${cow('red')}. За белую масть отвечает отдельный ген, который маскирует ген ` +
-                'пигмента, поэтому на белых животных не смотрите.<p>Найдите позицию, где у каждого рыжего животного один и тот же ' +
-                'аллель дважды, а у чёрных и бурых его дважды нет (один раз может быть: там он скрыт). Нажмите ЛКМ на этот столбец.</p>',
+                'пигмента, поэтому на белых животных не смотрите.<p>Найдите позицию, где у каждого рыжего животного две копии одного ' +
+                'и того же аллеля, а у чёрных и бурых двух копий нет (одна копия может быть: там он скрыт). Нажмите ЛКМ на этот столбец.</p>',
             ) +
             (since() > 30
               ? `<div class="tut-note">${tr(`Hint: look at position ${pos(L().pigment.locus)}.`, `Подсказка: посмотрите позицию ${pos(L().pigment.locus)}.`)}</div>`
@@ -306,7 +310,7 @@ export function guessingSteps(host: GuessingHost, pics: HelpPictures): TutorialS
           'copies of an allele at that position. A lethal allele never shows up in two copies in a living animal.',
         'Здесь все пары, у которых был выкидыш, со всеми их скрещиваниями. Телёнок гибнет, если получил ' +
           'один и тот же летальный аллель от обоих родителей; это значит, что в этой позиции оба родителя несут этот аллель, по ' +
-          `одному разу. (Этот список есть и в ${icon('notebook')}.) Таблица аналитика ниже выстраивает ДНК каждой пары: аллели матери ` +
+          `одному разу. (Этот список есть и в ${icon('notebook')}.) Таблица аналитика ниже показывает геномы каждой пары: аллели матери ` +
           'над аллелями отца, позиция за позицией (? — не секвенировано). Строки внизу считают живорождённых животных ' +
           'с двумя копиями аллеля в этой позиции. Летальный аллель никогда не встречается в двух копиях у живого животного.',
       ),
@@ -356,7 +360,8 @@ export function guessingSteps(host: GuessingHost, pics: HelpPictures): TutorialS
             'rule them out. When records are limited, several positions may appear to harbor lethal alleles: in such cases, ' +
             'further breeding (or sequencing) can help clarify the situation.',
           `Позиция ${pos(L().lethal.locus)}, аллель ${b(L().lethal.base)}: летальный. Не скрещивайте двух его носителей. ` +
-            'Чем больше животных вы секвенируете, тем больше аллелей увидите дважды у живых и, следовательно, сможете исключить. ' +
+            'Чем больше животных вы секвенируете, тем больше аллелей вы встретите в двух копиях у живых и, следовательно, сможете ' +
+            'вычеркнуть такие гены из потенциально летальных. ' +
             'Когда записей мало, может показаться, что летальные аллели есть в нескольких позициях: в таких случаях ' +
             'прояснить ситуацию помогут новые скрещивания (или секвенирование).',
         ),
@@ -389,7 +394,8 @@ export function guessingSteps(host: GuessingHost, pics: HelpPictures): TutorialS
           'Size is additive: many positions add a little each, and environmental randomness adds some more. Scroll through the positions and ' +
             'look for an allele whose line climbs or falls steeply: the more copies, the bigger (or smaller) the animal. ' +
             `Stop at the clearest one.${hint}`,
-          'Вес тела — количественный признак: понемногу добавляют многие позиции, и ещё немного — случайность среды. ' +
+          'Вес тела — это количественный признак: его значение определяется несколькими генами, а также немного зависит от ' +
+            'случайности среды. ' +
             'Прокручивайте позиции и ищите аллель, чья линия круто идёт вверх или вниз: чем больше копий, тем тяжелее ' +
             `(или легче) животное. Остановитесь на самой явной.${hint}`,
         );
@@ -412,10 +418,10 @@ export function guessingSteps(host: GuessingHost, pics: HelpPictures): TutorialS
             'allele matters. A flat line means that allele has a negligible effect. Alleles that are rare among ' +
             `your animals may have too few dots to tell (e.g. ${b('T')} allele).`,
           'У каждой позиции по графику на аллель: по оси x — число копий этого аллеля (0, 1 или 2), по оси y — вес тела животного. ' +
-            'Ромбы показывают средние, линия — лучшую прямую. ' +
+            'Ромбы показывают среднее значение, линия — лучшую линию регрессии. ' +
             `В позиции ${pos(s.locus)} животные с большим числом копий ${b(s.base)} в среднем ${s.up ? 'тяжелее' : 'легче'}. ` +
-            'r² над графиком показывает, насколько линия подходит к точкам: от 0 (аллель не объясняет различий в весе тела) ' +
-            'до 1 (объясняет их все); чем он выше, тем важнее аллель. Плоская линия означает, что эффект аллеля пренебрежимо мал. ' +
+            'r² над графиком показывает, насколько хорошо линия подходит к точкам: от 0 (аллель не объясняет различий в весе тела) ' +
+            'до 1 (объясняет их все); чем он выше, тем важнее аллель. Горизонтальная прямая означает, что эффект аллеля пренебрежимо мал. ' +
             `Для аллелей, редких среди ваших животных, точек может не хватить (например, аллель ${b('T')}).`,
         );
       },
@@ -452,11 +458,11 @@ export function guessingSteps(host: GuessingHost, pics: HelpPictures): TutorialS
     {
       title: tr('Check your guesses', 'Проверьте догадки'),
       text: tr(
-        'Your three guesses are in the notebook\'s Gene guesses tab. Not sure ' +
-          'you are right? Publish a paper there: it costs some coins and tells you whether your guess for a position is ' +
-          'correct.',
-        'Все три догадки — в блокноте, на вкладке «Догадки о генах». Не уверены? Опубликуйте статью: это стоит ' +
-          'немного монет и покажет, верна ли ваша догадка о позиции.',
+        `Your three guesses are in ${icon('notebook')}, in the Gene guesses tab. Not sure you are right? Publish a paper ` +
+          `there: it costs some ${icon('coin')}, and the reviewers tell you whether your guess for a position and its alleles ` +
+          'is correct.',
+        `Все три догадки — в ${icon('notebook')}, во вкладке «Догадки о генах». Не уверены? Опубликуйте статью: это стоит ` +
+          `немного ${icon('coin')}, и тогда рецензенты скажут, верна ли ваша догадка о позиции и её аллелях.`,
       ),
       target: () => host.hud('notebook'),
     },
