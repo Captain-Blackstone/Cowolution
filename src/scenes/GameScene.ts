@@ -4,7 +4,7 @@ import { clayText, startClayDom, startClayTips, type ClayText } from '../ui/clay
 import { startClaySelects } from '../ui/claySelect';
 import { BIG_HERD, BIG_HERD_TIP, COSTLY_STAFF_TIP, FEW_ANIMALS, FEW_ANIMALS_TIP, MANY_BULLS, MANY_BULLS_TIP, type UrgentTip } from '../roosterTips';
 import { HOTKEYS } from '../hotkeys';
-import { currentDesign } from '../art';
+import { currentDesign, loadArtImage } from '../art';
 import { ClayBirch, hasClayBirches } from '../objects/ClayBirch';
 import Phaser from 'phaser';
 import { PALETTE } from '../palette';
@@ -3560,7 +3560,7 @@ export class GameScene extends Phaser.Scene {
         const url = artUrl(key);
         if (!url) continue;
         this.groundLoading.add(key);
-        this.load.image(key, url);
+        loadArtImage(this, key, url);
         this.load.once(`filecomplete-image-${key}`, () => {
           this.groundLoading.delete(key);
           sizeArt(this);

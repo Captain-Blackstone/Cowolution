@@ -40,7 +40,7 @@ export function preloadArt(scene: Phaser.Scene, only?: readonly string[]): void 
   const base = import.meta.env.BASE_URL ?? '/';
   for (const a of ART) {
     if (only && !only.includes(a.key)) continue;
-    if (!scene.textures.exists(a.key)) scene.load.image(a.key, `${base}${ART_DIR}/${a.file}`);
+    if (!scene.textures.exists(a.key)) loadArtImage(scene, a.key, `${base}${ART_DIR}/${a.file}`);
   }
   // the sequenced animals' ear tag (not in the manifests: made by mockups/ear-tag/make_ear_tag.py, both designs)
   if (!only && !scene.textures.exists('ear-tag')) scene.load.image('ear-tag', `${base}${ART_DIR}/ear-tag.png`);
@@ -66,7 +66,39 @@ export function sizeArt(scene: Phaser.Scene): void {
   }
 }
 
-/** Where a picture's file is (for loading it again later), or null if it isn't art. */
+/**
+ * The art is loaded as WebP (about a quarter of the PNG/JPG size: made by mockups/webp/make_webp.py, next to the
+ * originals, which stay). If a .webp is missing (new art exported but not converted yet), the original is loaded instead.
+ */
+const webp = (url: string) => url.replace(/\.(png|jpe?g)$/i, '.webp');
+const originals = new Map<string, string>();
+const withFallback = new WeakSet<Phaser.Loader.LoaderPlugin>();
+
+/** Loads one piece of art (its WebP copy; the original file if that fails). */
+export function loadArtImage(scene: Phaser.Scene, key: string, url: string): void {
+  const load = scene.load;
+  if (!withFallback.has(load)) {
+    withFallback.add(load);
+    // a .webp that isn't there (a 404) or isn't a picture (a server's fallback page): load the original instead,
+    // once the batch is done (a file that fails to decode never reports a load error)
+    // loaded fine: forget the original (season pictures are unloaded and loaded again later, as WebP)
+    load.on(Phaser.Loader.Events.FILE_COMPLETE, (key: string) => originals.delete(key));
+    load.on(Phaser.Loader.Events.COMPLETE, () => {
+      const retry = [...originals].filter(([key]) => !scene.textures.exists(key));
+      if (!retry.length) return;
+      for (const [key, original] of retry) {
+        originals.delete(key);
+        load.image(key, original);
+      }
+      load.start();
+    });
+  }
+  const w = webp(url);
+  if (w !== url) originals.set(key, url);
+  load.image(key, w);
+}
+
+/** Where a picture's file is (its WebP copy, for loading it again later), or null if it isn't art. */
 export function artUrl(key: string): string | null {
   const a = ART.find((f: { key: string }) => f.key === key);
   return a ? `${import.meta.env.BASE_URL ?? '/'}${ART_DIR}/${a.file}` : null;
