@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="ru">
   <head>
     <!-- Google Analytics (G-YSVNJZT3B1); not on a local copy: localhost, 127.0.0.1, a file, a LAN address -->
     <script>
@@ -16,8 +16,45 @@
     </script>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Cowolution</title>
-    <link rel="icon" href="data:," />
+    <!-- for search engines and link previews (the game itself draws on a canvas, which they can't read) -->
+    <title>Пластилиновая корова (Cowolution) — игра про генетику и селекцию коров</title>
+    <meta name="description" content="Бесплатная браузерная игра о генетике: разводите пластилиновых коров, читайте их ДНК в лаборатории, разгадывайте, какие гены отвечают за масть, удойность и вес, и выведите корову-чемпионку. С обучением основам генетики. Есть английская версия." />
+    <link rel="canonical" href="https://cowolution.games/" />
+    <meta name="theme-color" content="#684036" />
+    <link rel="icon" href="/favicon.ico" sizes="16x16 32x32 48x48" />
+    <link rel="icon" type="image/png" sizes="64x64" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://cowolution.games/" />
+    <meta property="og:site_name" content="Пластилиновая корова · Cowolution" />
+    <meta property="og:title" content="Пластилиновая корова — игра про генетику и селекцию коров" />
+    <meta property="og:description" content="Разводите пластилиновых коров, читайте их ДНК и разгадывайте, какие гены за что отвечают. Бесплатно, прямо в браузере." />
+    <meta property="og:image" content="https://cowolution.games/og-image.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:locale" content="ru_RU" />
+    <meta property="og:locale:alternate" content="en_US" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content="https://cowolution.games/og-image.jpg" />
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "VideoGame",
+        "name": "Пластилиновая корова",
+        "alternateName": "Cowolution",
+        "url": "https://cowolution.games/",
+        "image": "https://cowolution.games/og-image.jpg",
+        "description": "Бесплатная браузерная игра о генетике и селекции коров. A free browser game about cow genetics and breeding.",
+        "genre": ["Simulation", "Educational"],
+        "inLanguage": ["ru", "en"],
+        "gamePlatform": "Web browser",
+        "applicationCategory": "Game",
+        "operatingSystem": "Any",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "author": [{ "@type": "Person", "name": "Dmitry Biba" }, { "@type": "Person", "name": "Vasilisa Kovaleva" }]
+      }
+    </script>
     <!-- Patrick Hand (SIL Open Font License, from Google Fonts), bundled in public/fonts so it works offline: the
          handwriting of the cow name tags, the field notebook and the newspaper (clay design) -->
     <link rel="preload" href="/fonts/PatrickHand-Regular.woff2" as="font" type="font/woff2" crossorigin />
@@ -30,6 +67,8 @@
     <style>
       html, body { margin: 0; height: 100%; background: #37322f; overflow: hidden; }
       #game { width: 100%; height: 100%; }
+      /* the page's description for search engines and screen readers: in the page, but not drawn */
+      .about-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; }
       .animal-card {
         box-sizing: border-box; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px;
         background: #faf6ed; border: 2px solid #905832; border-radius: 8px;
@@ -1506,6 +1545,30 @@
     </style>
   </head>
   <body>
+    <!-- what the game is, as text for search engines and screen readers (visually hidden: the game covers the page) -->
+    <main class="about-text">
+      <section lang="ru">
+        <h1>Пластилиновая корова — игра про генетику и селекцию коров</h1>
+        <p>Бесплатная браузерная игра, в которой вы ведёте ферму и выводите идеальную корову для конкурса. У каждой коровы
+          есть геном из пятнадцати позиций: одни гены определяют масть и пятна, другие — удойность, жирность молока, вес
+          тела и качество мяса, третьи — летальные аллели, из-за которых случаются выкидыши.</p>
+        <p>Скрещивайте коров с быками, читайте ДНК животных в ДНК-лаборатории, нанимайте доярок и аналитика, изучайте
+          графики ассоциаций и записывайте догадки о генах в полевой блокнот. Так вы на практике узнаете, что такое
+          доминантные и рецессивные аллели, эпистаз, сцепление генов, наследуемость и количественные признаки.</p>
+        <p>В игре есть обучение из трёх частей: основы генетики, ведение фермы и анализ данных. Игра подходит для уроков
+          биологии и для всех, кто хочет разобраться в генетике.</p>
+      </section>
+      <section lang="en">
+        <h2>Cowolution — a cow genetics and breeding game</h2>
+        <p>A free browser game where you run a farm and breed the perfect cow for a championship. Every cow has a genome of
+          fifteen positions: genes for coat color and patches, milk rate, milk fat, body size and meat quality, and lethal
+          alleles that cause stillbirths.</p>
+        <p>Breed cows with bulls, sequence their DNA in the lab, hire milk collectors and a data analyst, read association
+          plots and write your gene guesses into a field notebook. Along the way you learn dominant and recessive alleles,
+          epistasis, linkage, heritability and additive traits. A three-part tutorial teaches the genetics; it suits biology
+          classes and anyone curious about genetics.</p>
+      </section>
+    </main>
     <div id="game"></div>
     <script type="module" src="/src/main.ts"></script>
   </body>

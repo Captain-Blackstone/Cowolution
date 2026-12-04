@@ -51,7 +51,7 @@ export function count(n: number, enOne: string, enMany: string, ruOne: string, r
 
 if (typeof document !== 'undefined') {
   document.documentElement.lang = LANG;
-  document.title = L('Cowolution', 'Пластилиновая корова');
+  document.title = L('Cowolution — a cow genetics and breeding game', 'Пластилиновая корова — игра про генетику и селекцию коров');
   // Russian: the handwriting is Neucha (Patrick Hand has no Cyrillic). Declared after Patrick Hand under the same
   // name, so every 'Patrick Hand' in the game's styles and canvases writes in Neucha.
   if (RU) {
