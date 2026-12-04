@@ -36,9 +36,9 @@ export interface DemoLessons {
   readonly lethal: { readonly locus: number; readonly base: Base };
   /**
    * A body-size position with a base that clearly goes with size in the data: `up` true if its copies make
-   * animals bigger. `sex` is the group whose plot shows it best (the association view plots each sex alone).
+   * animals bigger (in the association plot, cows and bulls together).
    */
-  readonly size: { readonly locus: number; readonly base: Base; readonly up: boolean; readonly sex: Sex; readonly r: number };
+  readonly size: { readonly locus: number; readonly base: Base; readonly up: boolean; readonly r: number };
 }
 
 export interface DemoHerd {
@@ -160,7 +160,7 @@ function attemptHerd(arch: GeneticArchitecture, rng: Rng): { herd: DemoHerd; ok:
     lessons: {
       pigment: { locus: pigment, red, black: symbolBase(pigment, 'ED')[0], brown: symbolBase(pigment, 'E+') },
       lethal: { locus: lethal, base: lethalBase },
-      size: size ?? { locus: arch.lociFor('bodySize')[0], base: 'A', up: true, sex: 'female', r: 0 },
+      size: size ?? { locus: arch.lociFor('bodySize')[0], base: 'A', up: true, r: 0 },
     },
   };
   const ok = nRed >= 3 && redCarriers >= 4 && lethalOk && size !== null && Math.abs(size.r) >= 0.45;
@@ -182,9 +182,9 @@ function isSuspect(m: Genotype, f: Genotype, l: number, safe: Set<Base>): boolea
 }
 
 /**
- * The body-size base whose copies go most clearly with size in one sex's plot (as the association view
- * draws it: size as % of average against 0, 1 or 2 copies), among bases whose true effect points the same
- * way and that enough animals carry and lack.
+ * The body-size base whose copies go most clearly with size in the plot (as the association view draws it: size as %
+ * of average for its sex, cows and bulls together, against 0, 1 or 2 copies), among bases whose true effect points the
+ * same way and that enough animals carry and lack.
  */
 function bestSizeBase(arch: GeneticArchitecture, animals: readonly DemoAnimal[]): DemoLessons['size'] | null {
   let best: DemoLessons['size'] | null = null;
@@ -192,17 +192,14 @@ function bestSizeBase(arch: GeneticArchitecture, animals: readonly DemoAnimal[])
     const effects = arch.loci[locus].effects;
     const mean = BASES.reduce((s, b) => s + effects[b], 0) / BASES.length;
     for (const base of BASES) {
-      for (const sex of ['female', 'male'] as const) {
-        const group = animals.filter((a) => a.sex === sex);
-        const xs = group.map((a) => (a.genotype[0][locus] === base ? 1 : 0) + (a.genotype[1][locus] === base ? 1 : 0));
-        const ys = group.map((a) => a.phenotype.bodySize * 100);
-        const carriers = xs.filter((x) => x > 0).length;
-        if (carriers < 4 || group.length - carriers < 4) continue;
-        const r = correlation(xs, ys);
-        const up = effects[base] > mean;
-        if (r > 0 !== up) continue;
-        if (!best || Math.abs(r) > Math.abs(best.r)) best = { locus, base, up, sex, r };
-      }
+      const xs = animals.map((a) => (a.genotype[0][locus] === base ? 1 : 0) + (a.genotype[1][locus] === base ? 1 : 0));
+      const ys = animals.map((a) => a.phenotype.bodySize * 100);
+      const carriers = xs.filter((x) => x > 0).length;
+      if (carriers < 4 || animals.length - carriers < 4) continue;
+      const r = correlation(xs, ys);
+      const up = effects[base] > mean;
+      if (r > 0 !== up) continue;
+      if (!best || Math.abs(r) > Math.abs(best.r)) best = { locus, base, up, r };
     }
   }
   return best;

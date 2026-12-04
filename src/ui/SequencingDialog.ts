@@ -115,6 +115,18 @@ export class SequencingDialog {
     el.addEventListener('keyup', (e) => {
       if (isTextEntry(e.target) || e.key === 'Enter') e.stopPropagation();
     });
+    // Enter sequences (as the Sequence button), wherever the keyboard focus is: on a position just clicked, or
+    // still on the field after dragging the animal onto the lab
+    window.addEventListener(
+      'keydown',
+      (e) => {
+        if (e.key !== 'Enter' || !this.isOpen || e.repeat) return;
+        e.preventDefault();
+        e.stopPropagation();
+        this.confirm.click();
+      },
+      true,
+    );
 
     this.dom = scene.add
       .dom(GAME_WIDTH / 2, GAME_HEIGHT / 2, el)

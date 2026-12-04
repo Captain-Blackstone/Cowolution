@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { ANALYST_SALARY, FEEDING_SALARY_EXTRA, FEEDING_UPGRADE_PRICE, MAX_WORKERS, RECORDS_SALARY_EXTRA, RECORDS_UPGRADE_PRICE, WORKER_SALARY } from '../config';
 import { HOTKEYS } from '../hotkeys';
+import { TOUCH } from '../touch';
 import { L, plural } from '../lang';
 import { MARKET_FONT, marketButton, type MarketPage, type PageArea } from './marketKit';
 
@@ -201,8 +202,8 @@ export class WorkersTab implements MarketPage {
         // after her name, shrunk if needed to end before the buttons on the right
         row.feedHint
           .setText(L(
-            `— feeding spots: hay (${HOTKEYS.food.label}), then Shift+click the pasture`,
-            `— места кормёжки: сено (${HOTKEYS.food.label}), затем Shift+ЛКМ по пастбищу`,
+            TOUCH ? '— feeding spots: hay, then a long press on the pasture' : `— feeding spots: hay (${HOTKEYS.food.label}), then Shift+click the pasture`,
+            TOUCH ? '— места кормёжки: сено, затем долгое нажатие на пастбище' : `— места кормёжки: сено (${HOTKEYS.food.label}), затем Shift+ЛКМ по пастбищу`,
           ))
           .setScale(1)
           .setX(row.name.x + row.name.width + 8);

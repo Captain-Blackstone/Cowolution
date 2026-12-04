@@ -1,17 +1,18 @@
 import { currentDesign } from '../art';
 
 /**
- * The clay design's dropdown lists: clicking a dropdown in a window opens a cream clay list (in the dropdown's own
- * font) instead of the browser's grey one. The real <select> stays in charge — the list is built from its options
+ * The windows' dropdown lists: clicking a dropdown opens the game's own list (a cream clay card in the clay design, a
+ * paper card in the painted one, in the dropdown's own font) instead of the browser's grey one, which can't be
+ * styled (on a Mac it is always the system menu). The real <select> stays in charge — the list is built from its options
  * each time it opens, and picking an item sets its value and fires `change`, so the windows' code works unchanged
  * (the keyboard still works on the select itself).
  */
 let started = false;
 export function startClaySelects(): void {
-  if (started || currentDesign() !== 'clay' || typeof document === 'undefined') return;
+  if (started || typeof document === 'undefined') return;
   started = true;
   const pop = document.createElement('div');
-  pop.className = 'clay-pop';
+  pop.className = currentDesign() === 'painted' ? 'clay-pop is-painted' : 'clay-pop';
   pop.hidden = true;
   document.body.appendChild(pop);
   let owner: HTMLSelectElement | null = null;

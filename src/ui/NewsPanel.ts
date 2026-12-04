@@ -103,6 +103,11 @@ export class NewsPanel {
     el.addEventListener('keyup', (e) => {
       if (isTextEntry(e.target) || e.key === 'Enter') e.stopPropagation();
     });
+    this.body.addEventListener('focusout', () => {
+      if (!this.redrawLater) return;
+      this.redrawLater = false;
+      window.setTimeout(() => this.refresh(), 0);
+    });
     this.body.addEventListener('change', (e) => {
       const box = e.target as HTMLInputElement;
       if (box.matches('[data-final-cow]')) {
@@ -205,8 +210,18 @@ export class NewsPanel {
 
   /** Call when something changed (coins, herd, event progress). */
   refresh(): void {
-    if (this.isOpen && this.mode === 'panel') this.render();
+    if (!this.isOpen || this.mode !== 'panel') return;
+    // not while the player is using a dropdown in it (the cup's cow picker): redrawing would replace it under their
+    // cursor and lose the pick; it is redrawn as soon as they leave it
+    if (document.activeElement instanceof HTMLSelectElement && this.body.contains(document.activeElement)) {
+      this.redrawLater = true;
+      return;
+    }
+    this.render();
   }
+
+  /** A redraw was put off while a dropdown was in use. */
+  private redrawLater = false;
 
   private factsHtml(ev: FarmEvent): string {
     const left = ev.endDay - this.opts.today();

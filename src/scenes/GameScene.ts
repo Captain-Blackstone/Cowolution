@@ -2,7 +2,7 @@ import { gradeText } from '../meatGrade';
 import { L, RU, plural, count } from '../lang';
 import { clayText, startClayDom, startClayTips, type ClayText } from '../ui/clayText';
 import { startClaySelects } from '../ui/claySelect';
-import { BIG_HERD, BIG_HERD_TIP, COSTLY_STAFF_TIP, FEW_ANIMALS, FEW_ANIMALS_TIP, MANY_BULLS, MANY_BULLS_TIP, type UrgentTip } from '../roosterTips';
+import { BIG_HERD, BIG_HERD_TIP, COSTLY_STAFF_TIP, LATE_GAME_YEAR, NOT_ALL_GENES_TIP, FEW_ANIMALS, FEW_ANIMALS_TIP, MANY_BULLS, MANY_BULLS_TIP, type UrgentTip } from '../roosterTips';
 import { HOTKEYS } from '../hotkeys';
 import { currentDesign, hasArt, loadArtImage } from '../art';
 import { ClayBirch, hasClayBirches } from '../objects/ClayBirch';
@@ -104,6 +104,7 @@ import type { AnimalOffer } from '../ui/AnimalsTab';
 import type { WorkerNotes } from '../ui/Notebook';
 import { HelpPictures } from '../ui/helpPictures';
 import { setFarmCovered } from '../renderThrottle';
+import { LONG_PRESS_MS, TOUCH } from '../touch';
 import { Graves, type DeathCause } from '../objects/Graves';
 import { Showdown } from '../ui/Showdown';
 import { contenderOf, judge, overallGoodness, type Contender } from '../finale';
@@ -485,7 +486,7 @@ export class GameScene extends Phaser.Scene {
     this.input.mouse?.disableContextMenu(); // right-click sells in the market (and cancels tools)
     startClayDom(this); // the windows' white words in clay letters
     startClayTips(); // the windows' hover notes as felt labels
-    startClaySelects(); // the windows' dropdown lists in clay
+    startClaySelects(); // the windows' dropdown lists in the game's own style (both designs)
     this.hud = new Hud(this, {
       onOpenSell: () => this.openMarket('sell'),
       onFoodClick: () => this.quickFeed(),
@@ -748,10 +749,15 @@ export class GameScene extends Phaser.Scene {
       .text(
         PASTURE.x + PASTURE.width / 2,
         GAME_HEIGHT - 6,
-        L(
-          'Shift+click: mark a feeding spot (again to remove it) · a milk collector taught to feed keeps hay on empty spots near her',
-          'Shift+ЛКМ — отметить место кормёжки (повторное нажатие Shift+ЛКМ убирает) · обученная доярка кладёт сено на пустые места рядом с собой',
-        ),
+        TOUCH
+          ? L(
+              'Long press: mark a feeding spot (again to remove it) · a milk collector taught to feed keeps hay on empty spots near her',
+              'Долгое нажатие — отметить место кормёжки (ещё одно долгое нажатие убирает) · обученная доярка кладёт сено на пустые места рядом с собой',
+            )
+          : L(
+              'Shift+click: mark a feeding spot (again to remove it) · a milk collector taught to feed keeps hay on empty spots near her',
+              'Shift+ЛКМ — отметить место кормёжки (повторное нажатие Shift+ЛКМ убирает) · обученная доярка кладёт сено на пустые места рядом с собой',
+            ),
         { fontFamily: 'Georgia, "Times New Roman", serif', fontSize: '12px', color: '#f9dfbc', fontStyle: 'bold', backgroundColor: '#684036', padding: { x: 10, y: 4 }, align: 'center', wordWrap: { width: PASTURE.width - 20 } },
       )
       .setOrigin(0.5, 1)
@@ -836,12 +842,42 @@ export class GameScene extends Phaser.Scene {
     this.input.on('pointerup', finishFence);
     this.input.on('pointerupoutside', finishFence);
     // Clicks on the field: put down food in placing mode.
+    // On a phone a tap waits to see whether it becomes a long press (a feeding spot): hay goes down when the finger
+    // lifts; held still for LONG_PRESS_MS, it marks (or unmarks) a feeding spot instead; moved away, nothing.
+    let press: { id: number; x: number; y: number; timer: number } | null = null;
+    const cancelPress = () => {
+      if (press) window.clearTimeout(press.timer);
+      press = null;
+    };
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       if (!this.placingFood || !p.leftButtonDown()) return;
       // Shift+click marks (or unmarks) a feeding spot that a feeding worker keeps in hay
       if ((p.event as MouseEvent).shiftKey) this.toggleFeedSpot(p.worldX, p.worldY);
-      else this.placeFoodAt(p.worldX, p.worldY);
+      else if (p.wasTouch) {
+        cancelPress();
+        const at = { id: p.id, x: p.worldX, y: p.worldY };
+        press = {
+          ...at,
+          timer: window.setTimeout(() => {
+            press = null;
+            if (!this.placingFood) return;
+            navigator.vibrate?.(25);
+            this.toggleFeedSpot(at.x, at.y);
+          }, LONG_PRESS_MS),
+        };
+      } else this.placeFoodAt(p.worldX, p.worldY);
     });
+    this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
+      if (press && p.id === press.id && Phaser.Math.Distance.Between(p.worldX, p.worldY, press.x, press.y) > 12) cancelPress();
+    });
+    const endPress = (p: Phaser.Input.Pointer) => {
+      if (!press || p.id !== press.id) return;
+      const { x, y } = press;
+      cancelPress();
+      if (this.placingFood) this.placeFoodAt(x, y);
+    };
+    this.input.on('pointerup', endPress);
+    this.input.on('pointerupoutside', () => cancelPress());
     // Right-click cancels fence drawing (including a fence being dragged), slaughter and putting down hay, like Esc.
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
       if (!p.rightButtonDown()) return;
@@ -889,6 +925,8 @@ export class GameScene extends Phaser.Scene {
         if ((this.workers.length > 0 || this.analyst !== null) && alive.length < FEW_ANIMALS) tips.push({ id: 'costlyStaff', text: COSTLY_STAFF_TIP });
         // more than BIG_HERD animals
         if (alive.length > BIG_HERD) tips.push({ id: 'bigHerd', text: BIG_HERD_TIP });
+        // after the 3rd year of play
+        if (dateAt(this.gameTime).year >= LATE_GAME_YEAR) tips.push({ id: 'notAllGenes', text: NOT_ALL_GENES_TIP });
         return tips;
       },
     );
@@ -937,7 +975,8 @@ export class GameScene extends Phaser.Scene {
 
   /** Why the game can't be saved right now, or null if it can. */
   private cannotSave(): string | null {
-    if (this.tutorial) return L('Finish the tutorial first (or leave it) to save.', 'Чтобы сохраниться, закончите обучение (или выйдите из него).');
+    // nothing on a tutorial farm is saved (not even after its last card): it would replace the player's real game
+    if (this.tutorial || this.tutorialMode) return L('Nothing is saved in the tutorial.', 'В обучении игра не сохраняется.');
     if (this.gameOver) return L('The farm is lost — nothing to save.', 'Ферма потеряна — сохранять нечего.');
     if (this.matingInProgress) return L('Wait until the mating is over to save.', 'Дождитесь конца случки, чтобы сохраниться.');
     return null;
@@ -961,6 +1000,8 @@ export class GameScene extends Phaser.Scene {
    * Continue picks it up; if it can't be saved right now, asks before leaving.
    */
   private backToMenu(): void {
+    // the tutorial is never saved: straight back, without asking
+    if (this.tutorialMode) return window.location.reload();
     const why = this.cannotSave();
     if (why && !this.gameOver) {
       if (!window.confirm(`${why}\n\n${L('Go back to the main menu anyway? Progress since your last save will be lost.', 'Всё равно выйти в главное меню? Всё, что было после последнего сохранения, пропадёт.')}`)) return;
@@ -1630,10 +1671,12 @@ export class GameScene extends Phaser.Scene {
                   `Теперь покажите ей, куда класть. Нажмите кнопку сена (или <kbd>${HOTKEYS.food.label}</kbd>).`,
                 )
               : L(
-                  'Shift+click the pasture to mark a feeding spot (Shift+click it again to remove it); she keeps hay on every ' +
+                  (TOUCH ? 'Long-press the pasture to mark a feeding spot (long-press it again to remove it)' : 'Shift+click the pasture to mark a feeding spot (Shift+click it again to remove it)') +
+                    '; she keeps hay on every ' +
                     'empty spot near her. Mark one on each side of the fence, so the bulls and the cows both get fed.' +
                     (spotSides() === 1 ? ' Now one on the other side.' : ''),
-                  'Shift+ЛКМ по пастбищу отмечает место кормёжки (повторное нажатие Shift+ЛКМ его убирает); если доярка проходит ' +
+                  (TOUCH ? 'Долгое нажатие на пастбище отмечает место кормёжки (ещё одно долгое нажатие его убирает)' : 'Shift+ЛКМ по пастбищу отмечает место кормёжки (повторное нажатие Shift+ЛКМ его убирает)') +
+                    '; если доярка проходит ' +
                     'мимо пустого места кормёжки, она кладёт на него стог сена. Отметьте по месту с каждой стороны изгороди, чтобы сыты были и быки, и коровы.' +
                     (spotSides() === 1 ? ' Теперь одно с другой стороны.' : ''),
                 ),
@@ -2840,14 +2883,15 @@ export class GameScene extends Phaser.Scene {
       'Наймите доярку и обучите её ведению записей (Рынок → Работники): по её записям видно молоко каждой коровы.',
     );
     return [
-      // Body size, cows and bulls plotted separately.
-      ...(['female', 'male'] as const).map((sex) => ({
-        key: `size-${sex}`,
-        label: L(`Body size — ${sex === 'female' ? 'cows' : 'bulls'}`, `Вес тела — ${sex === 'female' ? 'коровы' : 'быки'}`),
+      // Body size, cows and bulls on one plot: each animal's size is already relative to the average of its own sex
+      // (1.0× = an average cow, or an average bull; bulls are only drawn bigger), so the two don't form separate clumps.
+      {
+        key: 'size',
+        label: L('Body size', 'Вес тела'),
         unit: L('% of average for its sex', '% от среднего для пола'),
-        values: new Map(this.sequenceRecords.filter((r) => r.sex === sex).map((r) => [r.animalId, Math.round(r.size * 100)])),
-        howToGet: L(`Sequence some ${sex === 'female' ? 'cows' : 'bulls'}.`, `Секвенируйте несколько ${sex === 'female' ? 'коров' : 'быков'}.`),
-      })),
+        values: new Map(this.sequenceRecords.map((r) => [r.animalId, Math.round(r.size * 100)])),
+        howToGet: L('Sequence some animals.', 'Секвенируйте несколько животных.'),
+      },
       {
         key: 'milkRate',
         label: L('Milk rate', 'Удойность'),

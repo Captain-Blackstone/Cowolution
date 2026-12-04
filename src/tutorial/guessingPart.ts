@@ -125,8 +125,7 @@ export function guessingSteps(host: GuessingHost, pics: HelpPictures): TutorialS
     'Open the DNA lab: click it (or press <kbd>L</kbd>).',
     'Откройте ДНК-лабораторию: нажмите на неё ЛКМ (или нажмите <kbd>L</kbd>).',
   );
-  const sizeLabel = () =>
-    L().size.sex === 'female' ? tr('Body size — cows', 'Вес тела — коровы') : tr('Body size — bulls', 'Вес тела — быки');
+  const sizeLabel = () => tr('Body size', 'Вес тела');
 
   return [
     {
@@ -379,7 +378,7 @@ export function guessingSteps(host: GuessingHost, pics: HelpPictures): TutorialS
               )
             : tr(`Choose the trait ${sizeLabel()}.`, `В списке «Признак» выберите «${sizeLabel()}».`),
       target: () => (!off().isOpen ? officeTarget() : off().state.tab !== 'assoc' ? off().find('[data-tab="assoc"]') : off().find('[data-trait]')),
-      done: () => off().isOpen && off().state.tab === 'assoc' && off().state.assocTrait === `size-${L().size.sex}`,
+      done: () => off().isOpen && off().state.tab === 'assoc' && off().state.assocTrait === 'size',
     },
     {
       title: tr('Find a size position', 'Найдите позицию веса тела'),

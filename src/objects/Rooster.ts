@@ -3,7 +3,7 @@ import { currentDesign } from '../art';
 import { clock } from '../clock';
 import { HUD_DEPTH } from '../config';
 import { css, PALETTE } from '../palette';
-import { nthTip, type UrgentTip } from '../roosterTips';
+import { NO_MORE_TIPS, nthTip, type UrgentTip } from '../roosterTips';
 import { clayText } from '../ui/clayText';
 
 /** Days the rooster sleeps between tips (about 3 months). */
@@ -183,8 +183,10 @@ export class Rooster {
       tip = urgent.text;
       this.told.add(urgent.id);
     } else {
-      tip = nthTip(this.seed, this.tipsShown);
-      this.tipsShown++;
+      // each shuffled tip once; after the last one, he says so (and keeps saying it)
+      const next = nthTip(this.seed, this.tipsShown);
+      tip = next ?? NO_MORE_TIPS;
+      if (next) this.tipsShown++;
     }
     this.talkLeft = TIP_MS;
     this.beakTimer = 0;

@@ -2,8 +2,8 @@ import { L } from './lang';
 
 /**
  * The rooster's tips (the rooster on the DNA lab's roof shares one each time he wakes up).
- * Each game shuffles them randomly (the same game always in the same order). Add new tips anywhere in the list;
- * after the last one the list starts over (shuffled anew).
+ * Each game shuffles them randomly (the same game always in the same order), and each is told once; after the last
+ * one he has nothing more to say (NO_MORE_TIPS). Add new tips anywhere in the list.
  */
 export const ROOSTER_TIPS: readonly string[] = [
   L('Spend some time learning about how genes determine each trait. Only then will you be really able to guess which genes do what.', 'Потратьте время на то, чтобы разобраться, как гены определяют каждый признак. Только тогда вы сможете по-настоящему угадывать, какой ген за что отвечает.'),
@@ -48,6 +48,13 @@ export const BIG_HERD_TIP = L(
   'Больше 50 животных вам точно не нужно. Когда стадо уже солидное, займитесь улучшением его качества.',
 );
 
+/** Another one-time tip, from year LATE_GAME_YEAR on (after the 3rd year of play). */
+export const LATE_GAME_YEAR = 4;
+export const NOT_ALL_GENES_TIP = L(
+  "You don't need to guess the functions of ALL the positions to win the final competition.",
+  'Чтобы победить в финале конкурса, не нужно разгадывать функции ВСЕХ позиций.',
+);
+
 /** A one-time tip that applies right now: its id (kept in the save once told) and its text. */
 export interface UrgentTip {
   readonly id: string;
@@ -77,8 +84,10 @@ export function tipOrder(seed: number, pass: number): number[] {
   return order;
 }
 
-/** The `n`th tip the rooster tells in a game (0 = the first). */
-export function nthTip(seed: number, n: number): string {
-  const len = ROOSTER_TIPS.length;
-  return ROOSTER_TIPS[tipOrder(seed, Math.floor(n / len))[n % len]];
+/** What the rooster says once every tip has been told. */
+export const NO_MORE_TIPS = L('I have no more tips for you.', 'Больше советов у меня нет.');
+
+/** The `n`th tip the rooster tells in a game (0 = the first), or null once they have all been told. */
+export function nthTip(seed: number, n: number): string | null {
+  return n < ROOSTER_TIPS.length ? ROOSTER_TIPS[tipOrder(seed, 0)[n]] : null;
 }

@@ -1059,7 +1059,7 @@ const FARM_HTML = (p: HelpPictures): string => {
   price. You can see how your budget is feeling month to month in the Finances tab of ${ic('notebook', 16, 'Notebook')}. You can also
   earn ${coin} by winning different competitions announced in ${ic('newspaper', 20, 'Farm news')}.</p>
   <p><b>Feeding cows.</b> Cows need to be fed ${ic('food-hay', 22, 'hay')} or they die of hunger. A milk collector ${ic('worker', 12, 'milk collector')} taught to feed (Market → Workers)
-  can do it for you: in hay mode, Shift+click the pasture to mark feeding spots, and she keeps hay on every empty spot near her.
+  can do it for you: in hay mode, Shift+click the pasture (on a phone: a long press) to mark feeding spots, and she keeps hay on every empty spot near her.
   Haystacks cost ${HAY_START_PRICE} ${coin} each, and their price grows by 1 ${coin} every year.</p>
   <p><b>Animals.</b> To get more cows, put a bull and up to ${CORRAL_MAX_COWS} cows into the breeding corral. Animals die at the age of about
   2 years (yes, not very realistic, shut up); in the last ${Math.round(DYING_DAYS / 30)} months of their life they get a small
@@ -1089,7 +1089,7 @@ const FARM_HTML = (p: HelpPictures): string => {
   тем больше они стоят. Как меняется бюджет от месяца к месяцу, видно во вкладке «Финансы» в ${ic('notebook', 16, 'Блокнот')}.
   Ещё ${coin} можно заработать, побеждая в разных конкурсах, о которых пишут в ${ic('newspaper', 20, 'Новости фермы')}.</p>
   <p><b>Кормление.</b> Коров нужно кормить ${ic('food-hay', 22, 'сено')}, иначе они умрут от голода. Доярка ${ic('worker', 12, 'доярка')}, обученная кормить (Рынок →
-  Работники), может делать это за вас: в режиме сена отметьте места кормёжки Shift+ЛКМ по пастбищу, и она будет класть сено на
+  Работники), может делать это за вас: в режиме сена отметьте места кормёжки Shift+ЛКМ по пастбищу (на телефоне — долгим нажатием), и она будет класть сено на
   каждое пустое место рядом с собой. Стог сена стоит ${HAY_START_PRICE} ${coin}, и каждый год цена растёт на 1 ${coin}.</p>
   <p><b>Животные.</b> Чтобы коров стало больше, поместите быка и до ${CORRAL_MAX_COWS} коров в загон для размножения. Животные живут
   примерно 2 года (да, не очень реалистично, мы знаем); в последние ${months(Math.round(DYING_DAYS / 30))} жизни над ними появляется
