@@ -4,11 +4,11 @@ import { BASES, NUM_LOCI, type Base } from '../genetics/genome';
 import { AFFECTS_OPTIONS, affectsLabel, type GeneGuesses } from '../guesses';
 import { PUBLISH_COST, type Publication } from '../publishing';
 import { fatText } from '../products';
-import { fillEffectSelect } from './guessWidgets';
+import { fillEffectSelect, lockIfKnown } from './guessWidgets';
 import { cowTexture, textureDataUrl } from '../textures';
 import type { FinancesTab } from './FinancesTab';
 import type { StillbornTab } from './StillbornTab';
-import { animalTexts, relativesOf, renderPedigree, type BreedingHistory } from './Pedigree';
+import { animalTexts, fitPedigreeNames, relativesOf, renderPedigree, type BreedingHistory } from './Pedigree';
 import { isTextEntry, keepKeyInWindow } from './keys';
 import { L } from '../lang';
 
@@ -306,7 +306,9 @@ export class Notebook {
     const set = (el: HTMLInputElement | HTMLSelectElement, value: string) => {
       if (!(fromHere && el === document.activeElement) && el.value !== value) el.value = value;
     };
-    set(row.querySelector<HTMLSelectElement>('select[data-affects]')!, g.affects);
+    const affects = row.querySelector<HTMLSelectElement>('select[data-affects]')!;
+    set(affects, g.affects);
+    lockIfKnown(affects, this.guesses.known(locus) !== null);
     for (const b of BASES) {
       fillEffectSelect(row.querySelector<HTMLSelectElement>(`select[data-effect="${b}"]`)!, g.affects, g.effects[b]);
     }
@@ -481,6 +483,7 @@ export class Notebook {
       );
       this.showFocus(focused ? history.animals.get(this.treeFocus!)!.name : null);
       this.tree.appendChild(svg);
+      fitPedigreeNames(svg); // once it is in the page, with its fonts
       if (!this.details.childElementCount) this.showCrossings([]);
       this.applySearch(false);
       return;

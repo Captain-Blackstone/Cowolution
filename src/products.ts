@@ -105,7 +105,7 @@ export const OLD_MEAT_FACTOR = 0.5;
 /** Quality 50 sells at the base price; 0 → ×0.4, 100 → ×1.6 (then any event rules apply). */
 export function productPrice(p: Product): number {
   const qualityFactor = 0.4 + 1.2 * (p.quality / 100);
-  // the difficulty: milk and meat sell for more on easy and normal
+  // milk and meat sell for more only in games saved on an older version's easy or normal level (difficulty.ts)
   const base = (p.kind === 'milk' ? MILK_BASE_PRICE : p.kg * MEAT_BASE_PRICE_PER_KG) * priceFactor();
   let bonus = 1;
   if (p.kind === 'milk') {

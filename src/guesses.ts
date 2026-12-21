@@ -27,15 +27,15 @@ export const QUANT_GUESS_TRAITS = TRAITS.filter((t) => t.kind === 'quantitative'
  */
 export const AFFECTS_OPTIONS: { value: string; label: string; short: string }[] = [
   { value: '', label: '?', short: '?' },
-  { value: 'coatColor', label: L('Coat color (black/brown/red)', 'Масть (чёрная/бурая/рыжая)'), short: L('Color', 'Масть') },
-  { value: 'coatSpotting', label: L('Coat patches (spotting)', 'Пятна (пятнистость)'), short: L('Patches', 'Пятна') },
-  { value: 'coatWhite', label: L('All-white coat', 'Полностью белая масть'), short: L('White', 'Белая') },
+  { value: 'coatColor', label: L('Coat color', 'Масть'), short: L('Color', 'Масть') },
+  { value: 'coatSpotting', label: L('Coat patches', 'Пятнистость'), short: L('Patches', 'Пятна') },
+  { value: 'coatWhite', label: L('All-white coat', 'Белая'), short: L('White', 'Белая') },
   ...TRAITS.filter((t) => t.kind === 'quantitative').map((t) => ({
     value: t.id,
-    label: t.id === 'milkInterval' ? L('Milk rate (how often)', 'Удойность (как часто)') : t.label,
+    label: t.id === 'milkInterval' ? L('Milk rate', 'Удойность') : t.label,
     short: t.id === 'milkInterval' ? L('Milk rate', 'Удойн.') : t.id === 'bodySize' ? L('Size', 'Вес т.') : t.short,
   })),
-  { value: 'calfSurvival', label: L('Calf survival', 'Выживаемость телят'), short: L('Survival', 'Выжив.') },
+  { value: 'calfSurvival', label: L('Calf survival', 'Выживаемость'), short: L('Survival', 'Выжив.') },
   { value: 'none', label: L('Nothing', 'Ничего'), short: '—' },
 ];
 
@@ -144,6 +144,8 @@ export interface GuessChange {
 export class GeneGuesses {
   private readonly loci: LocusGuess[] = Array.from({ length: NUM_LOCI }, emptyGuess);
   private readonly listeners = new Set<(locus: number, source: unknown) => void>();
+  /** On the B.Sc. level, what each position affects is known: set once, and no edit changes it. */
+  private fixed: readonly string[] | null = null;
 
   get(locus: number): Readonly<LocusGuess> {
     return this.loci[locus];
@@ -153,18 +155,34 @@ export class GeneGuesses {
     return this.loci;
   }
 
+  /** Fills in what every position affects (an `affects` value per position) and keeps it so (the B.Sc. level). */
+  fixAffects(affects: readonly string[]): void {
+    this.fixed = affects;
+    affects.forEach((a, locus) => {
+      applyChange(this.loci[locus], { affects: a });
+      this.emit(locus, undefined);
+    });
+  }
+
+  /** What a position is known to affect (the B.Sc. level), or null when the player has to find out. */
+  known(locus: number): string | null {
+    return this.fixed?.[locus] ?? null;
+  }
+
   /**
    * Changes a guess and tells everyone listening. `source` identifies who made
    * the change, so that view can skip re-rendering what the player is typing.
    */
   update(locus: number, change: GuessChange, source?: unknown): void {
-    applyChange(this.loci[locus], change);
+    applyChange(this.loci[locus], this.fixed ? { ...change, affects: undefined } : change);
     this.emit(locus, source);
   }
 
   /** Replaces a whole locus guess (e.g. exported from the sequencing results). */
   set(locus: number, guess: Readonly<LocusGuess>, source?: unknown): void {
-    this.loci[locus] = cloneGuess(guess);
+    const g = cloneGuess(guess);
+    if (this.fixed) applyChange(g, { affects: this.fixed[locus] });
+    this.loci[locus] = g;
     this.emit(locus, source);
   }
 

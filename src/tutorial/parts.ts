@@ -4,15 +4,14 @@ import { L } from '../lang';
 export type TutorialPart = 'genetics' | 'farm' | 'guessing';
 
 export const TUTORIAL_PARTS: readonly { readonly id: TutorialPart; readonly title: string; readonly blurb: string }[] = [
-  { id: 'genetics', title: L('Genetics', 'Генетика'), blurb: L('How genes decide coat, size, milk and calf survival', 'Как гены определяют масть, вес тела, молоко и выживаемость телят') },
-  { id: 'farm', title: L('The farm', 'Ферма'), blurb: L('Milk, market, feeding, breeding, sequencing and the notebook', 'Молоко, рынок, кормление, скрещивание, секвенирование и блокнот') },
-  { id: 'guessing', title: L('Making guesses', 'Анализ данных'), blurb: L('Working out what DNA positions do, with the data analyst', 'Как узнать, что делают позиции ДНК, с помощью аналитика') },
+  { id: 'genetics', title: L('Genetics', 'Генетика'), blurb: L('How genes decide the traits of the animals in a herd', 'Как гены определяют признаки особей в стаде') },
+  { id: 'farm', title: L('The farm', 'Ферма'), blurb: L('Finding your way around the farm: economy and genetics', 'Как ориентироваться на ферме: экономика и генетика') },
+  { id: 'guessing', title: L('Making guesses', 'Анализ данных'), blurb: L('How to work out which genes do what', 'Как вычислять, какие гены за что отвечают') },
 ];
 
 /**
- * The guessing part always plays on this farm seed: its genetics and the previous owner's herd are then
- * always the same, a scenario checked to show every lesson clearly (5 red animals; two pairs with
- * stillbirths that point to one position; a body-size base with a clear slope in the cows' plot).
+ * The guessing part always plays on this farm seed, so its genetics are always the same: the institute's 10 animals
+ * (tutorial/demoHerd.ts) are made by hand for them (red at position 13, the lethal G at 9, body size at 4 and 8).
  */
 export const GUESSING_SEED = 106;
 

@@ -66,7 +66,7 @@ import { Fences, paintedFence } from '../objects/Fences';
 import { MilkBottle } from '../objects/MilkBottle';
 import { Sequencer, sequencingCost, type Sample } from '../objects/Sequencer';
 import { Rooster } from '../objects/Rooster';
-import { difficulty, setDifficulty } from '../difficulty';
+import { difficulty, difficultyLabel, savedLevel, setDifficulty } from '../difficulty';
 import { breedOf } from '../breeds';
 import { clock } from '../clock';
 import { onTap } from '../tap';
@@ -77,9 +77,10 @@ import { StillbornTab } from '../ui/StillbornTab';
 import { FinancesTab } from '../ui/FinancesTab';
 import { butcher, fatText, FOODS, hayPriceOn, marketRules, milkFat, productIds, productPrice, produceBottle, type FoodType, type Product } from '../products';
 import { AUTOSAVE_MS, SAVE_VERSION, writeSave, type SaveData } from '../save';
-import { AnimalPopup, type AnimalRecord } from '../ui/AnimalPopup';
+import { AnimalPopup, describeStatus, type AnimalRecord } from '../ui/AnimalPopup';
 import { HelpPanel } from '../ui/HelpPanel';
-import { cannotPublish, guessIsCorrect, PUBLISH_COST, type Publication } from '../publishing';
+import { cannotPublish, guessIsCorrect, PUBLISH_COST, trueAffects, type Publication } from '../publishing';
+import { referenceHerd, referenceId, referenceName, type ReferenceAnimal } from '../referenceHerd';
 import { Hud } from '../ui/Hud';
 import { MarketWindow, type MarketTab } from '../ui/MarketWindow';
 import { Tutorial, type TutorialStep } from '../ui/Tutorial';
@@ -107,7 +108,7 @@ import { setFarmCovered } from '../renderThrottle';
 import { LONG_PRESS_MS, TOUCH } from '../touch';
 import { Graves, type DeathCause } from '../objects/Graves';
 import { Showdown } from '../ui/Showdown';
-import { contenderOf, judge, overallGoodness, type Contender } from '../finale';
+import { contenderOf, FINAL_FEE, judge, overallGoodness, type Contender } from '../finale';
 import { makeDemoHerd, type DemoLessons } from '../tutorial/demoHerd';
 import { geneticsSteps } from '../tutorial/geneticsPart';
 import { guessingSteps, type GuessingHost } from '../tutorial/guessingPart';
@@ -252,6 +253,8 @@ export class GameScene extends Phaser.Scene {
   /** Graves where animals died of hunger or old age (for a few days). */
   private graves!: Graves;
   private fenceMode = false;
+  /** Marking feeding spots (a click on a milk collector starts it): each click on the pasture marks a spot, or removes one. */
+  private feedSpotMode = false;
   private fenceStart: { x: number; y: number } | null = null;
   private foodPiles: FoodPile[] = [];
   /** Animals actually being dragged (drags are ignored while placing food). */
@@ -282,6 +285,10 @@ export class GameScene extends Phaser.Scene {
   /** The player's guesses about each locus (notebook tab and sequencing results). */
   private readonly geneGuesses = new GeneGuesses();
   private readonly sequenceRecords: SequenceRecord[] = [];
+  /** The M.Sc. level's records of top animals from the university herd (none on the other levels). */
+  private references: readonly ReferenceAnimal[] = [];
+  /** The reference animals as DNA lab records: every position read. */
+  private referenceRecords: SequenceRecord[] = [];
   /** Every crossing, oldest first (shown in the notebook's Breeding history). */
   private readonly crossings: Crossing[] = [];
   /** Animals for sale now. */
@@ -408,6 +415,8 @@ export class GameScene extends Phaser.Scene {
     );
     this.genetics = GeneticArchitecture.random(this.rng);
     if (this.saved) this.rng.setState(this.saved.rngState);
+    // B.Sc.: what every position affects is known from the start (the gene guesses say so, and it can't be changed)
+    if (difficulty() === 'bsc') this.geneGuesses.fixAffects([...Array(NUM_LOCI).keys()].map((i) => trueAffects(this.genetics, i)));
 
     this.bottles = this.add.group();
     this.fences = new Fences(this, this.pastureArea);
@@ -427,9 +436,11 @@ export class GameScene extends Phaser.Scene {
     this.office = new Office(this, OFFICE, () => this.openOffice(), hasArt('lab-open') ? (open) => this.sequencer.setOfficeOpen(open) : undefined);
     this.guessDrafts = new GuessDrafts(this.geneGuesses);
     this.sequencingRecords = new SequencingRecords(this, {
-      records: () => this.sequenceRecords,
+      records: () => this.allRecords(),
       nameOf: (id) => this.displayName(id).replace(/ †$/, ''),
       isAlive: (id) => this.animals.some((a) => a.id === id),
+      isReference: (id) => this.references.some((r) => r.id === id),
+      animalInfo: (id) => this.animalInfo(id),
       growth: (id) => this.animals.find((a) => a.id === id)?.growthProgress ?? null,
       drafts: this.guessDrafts,
       measurements: () => {
@@ -463,6 +474,20 @@ export class GameScene extends Phaser.Scene {
           const m = get(id);
           m.stillbornValue = t.dead / t.born;
           m.stillborn = `${Math.round((100 * t.dead) / t.born)}%`;
+        }
+        // M.Sc.: the university's records (milk for the cows only)
+        for (const r of this.references) {
+          const m = get(r.id);
+          const { milkQuality, milkInterval } = r.phenotype;
+          const meat = Math.round(r.phenotype.meatQuality);
+          if (r.sex === 'female') {
+            m.fat = fatText(milkQuality);
+            m.fatValue = milkQuality;
+            m.milk = everyShort(milkInterval);
+            m.milkMs = milkInterval;
+          }
+          m.meat = gradeText(meat);
+          m.meatValue = meat;
         }
         return out;
       },
@@ -673,8 +698,8 @@ export class GameScene extends Phaser.Scene {
     this.stillbornTab = new StillbornTab({
       crossings: () => this.crossings,
       name: (id) => this.displayName(id),
-      bases: (id, locus) => this.sequenceRecords.find((r) => r.animalId === id)?.loci[locus] ?? null,
-      sequenced: () => this.sequenceRecords,
+      bases: (id, locus) => this.allRecords().find((r) => r.animalId === id)?.loci[locus] ?? null,
+      sequenced: () => this.allRecords(),
       dateOf: (day) => formatDate(dateAt((day - 1) * DAY_LENGTH_MS)),
       guesses: this.geneGuesses,
       hasAnalyst: () => this.analyst !== null,
@@ -683,15 +708,15 @@ export class GameScene extends Phaser.Scene {
     this.officeStillborns = new StillbornTab({
       crossings: () => this.crossings,
       name: (id) => this.displayName(id),
-      bases: (id, locus) => this.sequenceRecords.find((r) => r.animalId === id)?.loci[locus] ?? null,
-      sequenced: () => this.sequenceRecords,
+      bases: (id, locus) => this.allRecords().find((r) => r.animalId === id)?.loci[locus] ?? null,
+      sequenced: () => this.allRecords(),
       dateOf: (day) => formatDate(dateAt((day - 1) * DAY_LENGTH_MS)),
       guesses: this.geneGuesses,
       hasAnalyst: () => this.analyst !== null,
       mode: 'office',
     });
     this.officeWindow = new OfficeWindow(this, {
-      records: () => this.sequenceRecords,
+      records: () => this.allRecords(),
       traits: () => this.observedTraits(),
       nameOf: (id) => this.displayName(id).replace(/ †$/, ''),
       published: () => new Set(this.publications.filter((p) => p.correct).map((p) => p.locus)),
@@ -744,6 +769,8 @@ export class GameScene extends Phaser.Scene {
       .setOrigin(0.5, 0)
       .setDepth(HUD_DEPTH)
       .setVisible(false);
+    // while marking feeding spots on a phone (no Esc key), tapping the banner is "done"
+    this.modeBanner.on('pointerdown', () => this.feedSpotMode && this.setFeedSpotMode(false));
     // a brown felt strip with cream words, like the hover notes
     this.feedHint = this.add
       .text(
@@ -812,6 +839,7 @@ export class GameScene extends Phaser.Scene {
         this.setSlaughterMode(false);
         this.setPlacingFood(null);
         this.setFenceMode(false);
+        this.setFeedSpotMode(false);
       }
     };
     // capture phase: before the windows' own handlers, which would stop the key from reaching the page
@@ -894,6 +922,12 @@ export class GameScene extends Phaser.Scene {
       const target = this.animalPopup.target;
       if (target && !over.includes(target)) this.animalPopup.dismiss();
     });
+    // Feeding-spot mode: a click on the pasture marks a spot there, or removes the one under the pointer (not a click on
+    // a milk collector, nor on the banner, which on a phone ends the mode).
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
+      if (!this.feedSpotMode || !p.leftButtonDown() || over.includes(this.modeBanner) || over.some((o) => o instanceof Worker)) return;
+      if (this.pastureArea.contains(p.worldX, p.worldY)) this.toggleFeedSpot(p.worldX, p.worldY);
+    });
     this.statusBars = this.add.graphics().setDepth(HUD_DEPTH - 20);
     // feeding spots lie on the ground: above the field and fences, under the hay piles (-700…) and the animals
     this.feedSpotLayer = this.add.graphics().setDepth(-750);
@@ -925,8 +959,8 @@ export class GameScene extends Phaser.Scene {
         if ((this.workers.length > 0 || this.analyst !== null) && alive.length < FEW_ANIMALS) tips.push({ id: 'costlyStaff', text: COSTLY_STAFF_TIP });
         // more than BIG_HERD animals
         if (alive.length > BIG_HERD) tips.push({ id: 'bigHerd', text: BIG_HERD_TIP });
-        // after the 3rd year of play
-        if (dateAt(this.gameTime).year >= LATE_GAME_YEAR) tips.push({ id: 'notAllGenes', text: NOT_ALL_GENES_TIP });
+        // after the 3rd year of play (not on the B.Sc. level: every position's function is known there)
+        if (dateAt(this.gameTime).year >= LATE_GAME_YEAR && difficulty() !== 'bsc') tips.push({ id: 'notAllGenes', text: NOT_ALL_GENES_TIP });
         return tips;
       },
     );
@@ -960,15 +994,108 @@ export class GameScene extends Phaser.Scene {
       this.addAnimal(p.x, p.y, sex, genotypes[k], false, undefined, undefined, this.rng.int(STARTING_AGE_DAYS.min, STARTING_AGE_DAYS.max));
     });
 
-    if (this.tutorialMode) this.startTutorial(this.tutorialPart);
-    else
+    if (this.tutorialMode) {
+      this.startTutorial(this.tutorialPart);
+      return;
+    }
+    this.addNews(
+      L(
+        `You start with one cow and one bull. To grow your herd faster, open the market (click your coins in the top bar): new animals arrive every ${OFFER_DAYS} days.`,
+        `У вас есть одна корова и один бык. Чтобы стадо росло быстрее, откройте рынок (нажмите на монеты в верхней панели): новые животные появляются каждые ${count(OFFER_DAYS, '', '', 'день', 'дня', 'дней')}.`,
+      ),
+      true,
+    );
+    if (difficulty() === 'bsc') {
       this.addNews(
         L(
-          `You start with one cow and one bull. To grow your herd faster, open the market (click your coins in the top bar): new animals arrive every ${OFFER_DAYS} days.`,
-          `У вас есть одна корова и один бык. Чтобы стадо росло быстрее, откройте рынок (нажмите на монеты в верхней панели): новые животные появляются каждые ${count(OFFER_DAYS, '', '', 'день', 'дня', 'дней')}.`,
+          'B.Sc.: what every gene affects is already in your notebook (Gene guesses). Find out which bases do what.',
+          'Бакалавр: на что влияет каждый ген, уже записано в блокноте (Догадки о генах). Выясните, что делает каждый нуклеотид.',
         ),
         true,
       );
+    }
+    if (difficulty() === 'msc') {
+      this.setReferences(referenceHerd(this.genetics, this.rng.seed));
+      this.addNews(
+        L(
+          "M.Sc.: your supervisor shared the records of the 10 best animals of the institute's herd. Their DNA and traits are in the DNA lab, marked with the institute's picture.",
+          'Магистр: научный руководитель поделился данными о 10 лучших животных института. Их ДНК и признаки — в ДНК-лаборатории, отмечены значком института.',
+        ),
+        true,
+      );
+    }
+    this.showWelcomePaper();
+  }
+
+  /**
+   * The newspaper's first issue, in front of the player when a new game starts (the game waits until it is closed):
+   * the goal (and that the announced championship is a single try), the rent, and what the level gives.
+   */
+  private showWelcomePaper(): void {
+    const level = difficulty();
+    const levelText = {
+      bsc: L(
+        'What every gene affects is already written in your notebook (the Gene guesses tab). What is left is to find out which bases do what.',
+        'На что влияет каждый ген, уже записано в блокноте (вкладка «Догадки о генах»). Осталось выяснить, какие нуклеотиды что делают.',
+      ),
+      msc: L(
+        "Your supervisor shared the records of the institute's 10 best animals: their DNA and traits are already in the DNA lab (marked with the institute's picture). You don't own these animals — only their data.",
+        'Научный руководитель поделился данными о 10 лучших животных института: их ДНК и признаки уже в ДНК-лаборатории (отмечены значком института). Самих животных у вас нет — только данные.',
+      ),
+      phd: L(
+        'Nothing is known in advance: which genes do what, and which of their alleles are better, you find out yourself.',
+        'Заранее ничего не известно: какие гены за что отвечают и какие их аллели лучше, вы выясняете сами.',
+      ),
+    }[level];
+    this.setPaused(true);
+    this.newsPanel.welcome(
+      {
+        date: formatDate(dateAt(this.gameTime)),
+        story: [
+          L(
+            'You have rented a farm. Your goal: breed a cow that beats the reigning queen in every category of the most ' +
+              'prestigious international <b>Super-Cow Championship</b>. To get there, work out which genes control which traits, ' +
+              'and breed the animals with the best genes. You can test your cow at the championship any time here, in the ' +
+              `newspaper, for a modest fee of ${FINAL_FEE} coins, to begin with. But once the championship is announced, you will ` +
+              'have only one try.',
+            'Вы взяли в аренду ферму. Ваша цель — вывести корову, которая обойдёт нынешнюю мисс «Пластилиновая Корова» во всех ' +
+              'категориях престижнейшего международного <b>конкурса «Пластилиновая Корова»</b>. Для этого выясните, какие гены ' +
+              'отвечают за какие признаки, и скрещивайте животных с лучшими генами. Протестировать корову на конкурс можно в любой ' +
+              `момент здесь, в газете, за скромную плату в ${coins(FINAL_FEE)}, для начала. Но когда конкурс будет объявлен, ` +
+              'у вас будет лишь одна попытка.',
+          ),
+          L(
+            "Breeding is all very well, but don't forget the farm! Rent is due on the 1st of every month, and it goes up every " +
+              "year. Don't let those scoundrels in black top hats take your farm for unpaid rent.",
+            'Селекция селекцией, но не забывайте и о хозяйстве! 1-го числа каждого месяца нужно платить аренду, и каждый год ' +
+              'аренда растёт. Не дайте этим мерзавцам в чёрных цилиндрах забрать вашу ферму за неуплату.',
+          ),
+        ],
+        sections: [
+          { title: L(`Your level: ${difficultyLabel(level)}`, `Ваш уровень: ${difficultyLabel(level)}`), html: `<p>${levelText}</p>` },
+        ],
+      },
+      () => this.setPaused(false),
+    );
+  }
+
+  /** Sets the M.Sc. level's reference animals (from a new farm or a save) and their DNA lab records. */
+  private setReferences(list: readonly ReferenceAnimal[]): void {
+    this.references = list;
+    this.referenceRecords = list.map((r) => ({
+      no: 0,
+      animalId: r.id,
+      sex: r.sex,
+      coat: r.phenotype.coatColor,
+      size: r.phenotype.bodySize,
+      loci: r.genotype[0].map((b, i) => [b, r.genotype[1][i]] as const),
+      updated: 0,
+    }));
+  }
+
+  /** What the DNA lab and the analyst work from: the farm's sequenced animals, and the M.Sc. level's reference animals. */
+  private allRecords(): readonly SequenceRecord[] {
+    return this.referenceRecords.length ? [...this.sequenceRecords, ...this.referenceRecords] : this.sequenceRecords;
   }
 
   // --- Saving and loading --------------------------------------------------
@@ -1102,7 +1229,8 @@ export class GameScene extends Phaser.Scene {
         rentOverdue: this.rentOverdue,
       },
       rooster: this.rooster?.state,
-      difficulty: difficulty(),
+      difficulty: savedLevel(),
+      ...(this.references.length ? { references: this.references } : {}),
     };
   }
 
@@ -1148,6 +1276,7 @@ export class GameScene extends Phaser.Scene {
 
     this.sequencer.restore(s.sequencer.queue, s.sequencer.progressMs);
     this.sequenceRecords.push(...s.sequenceRecords);
+    this.setReferences(s.references ?? []);
     this.markSequenced();
     s.guesses.forEach((guess, i) => this.geneGuesses.set(i, guess));
     this.guessDrafts.import(s.guessDrafts ?? []);
@@ -1324,36 +1453,25 @@ export class GameScene extends Phaser.Scene {
   }
 
   /**
-   * The previous owner's herd for the guessing tutorial: two generations made with this farm's genetics, all
-   * sequenced, with their breeding history. They are gone (like animals sold or slaughtered), so they show up
-   * only in the records, the breeding history and the Stillborns tab.
+   * The institute's animals for the guessing tutorial: 10, like the M.Sc. level's (their genomes and traits, marked with
+   * the institute's picture), made with this farm's genetics, and — only in the tutorial — their breeding history,
+   * stillbirths included (the Stillborns tab and the family tree need it).
    */
   private loadDemoHerd(): { lessons: DemoLessons; animals: number } {
-    // Its own random stream, so the farm's genetics and events stay as they were.
-    const herd = makeDemoHerd(this.genetics, new Rng((this.rng.seed ^ 0x5eed5) >>> 0));
-    // The guessing tutorial's fixed farm (GUESSING_SEED) was checked to pass; if genetics code changes ever break it, say so.
-    if (!herd.verified) console.warn('Tutorial demo herd failed its lesson checks: pick a new GUESSING_SEED (src/tutorial/parts.ts).');
-    const ids = herd.animals.map((a) => {
-      const id = this.nextAnimalId++;
-      this.formerNames.set(id, a.name);
-      this.formerSexes.set(id, a.sex);
-      this.formerCoats.set(id, a.phenotype.coatColor);
-      this.sequenceRecords.push({
-        no: this.sequenceRecords.length + 1,
-        animalId: id,
-        sex: a.sex,
-        coat: a.phenotype.coatColor,
-        size: a.phenotype.bodySize,
-        loci: Array.from({ length: NUM_LOCI }, (_, i) => [a.genotype[0][i], a.genotype[1][i]] as const),
-        updated: ++this.sequencingUpdates,
-      });
-      return id;
-    });
+    // Made by hand for the guessing tutorial's fixed farm (GUESSING_SEED); if genetics code changes ever break it, say so.
+    const herd = makeDemoHerd(this.genetics);
+    if (!herd.verified) console.warn('The tutorial herd no longer fits its farm\'s genetics: make it anew (src/tutorial/demoHerd.ts).');
+    const named = { female: 0, male: 0 };
+    const first = this.references.length;
+    const refs = herd.animals.map(
+      (a, k): ReferenceAnimal => ({ id: referenceId(first + k), sex: a.sex, name: named[a.sex]++, genotype: a.genotype, phenotype: a.phenotype }),
+    );
+    this.setReferences([...this.references, ...refs]);
     for (const c of herd.crossings) {
       this.crossings.push({
-        mother: ids[c.mother],
-        father: ids[c.father],
-        calf: c.calf === null ? null : ids[c.calf],
+        mother: refs[c.mother].id,
+        father: refs[c.father].id,
+        calf: c.calf === null ? null : refs[c.calf].id,
         ...(c.stillborn ? { stillborn: c.stillborn } : {}),
       });
     }
@@ -1498,7 +1616,7 @@ export class GameScene extends Phaser.Scene {
               ? L('Go to the Sell tab.', 'Перейдите на вкладку «Погреб».')
               : L(
                   'Press Sell all. (You can also right-click a single carton to sell just that one.)',
-                  'Нажмите «Продать всё». (Можно и продать одну упаковку: нажмите на неё ПКМ.)',
+                  'Нажмите «Продать всё». Можно и продать одну упаковку: нажмите на неё ПКМ (правая кнопка мыши).',
                 ),
         enter: () => (coinsBefore = this.coins),
         // the market fills the screen: the card goes over its empty middle, not over its tabs and text
@@ -1622,7 +1740,7 @@ export class GameScene extends Phaser.Scene {
         title: L('Hire a milk collector', 'Наймите доярку'),
         text: () =>
           !this.market.isOpen
-            ? L('Picking up every carton by hand gets tiring. Open the market (click your coins).', 'Собирать каждую упаковку вручную утомительно. Откройте рынок (нажмите на монеты).')
+            ? L('Collecting milk gets tiring when there is a lot of it. Open the market (click your coins) to hire a milk collector.', 'Собирать молоко утомительно, когда его много. Откройте рынок (нажмите на монеты), чтобы нанять доярку.')
             : this.market.currentTab !== 'workers'
               ? L('Go to the Workers tab.', 'Перейдите на вкладку «Работники».')
               : L(
@@ -1662,25 +1780,41 @@ export class GameScene extends Phaser.Scene {
       },
       {
         title: L('Mark feeding spots', 'Отметьте места кормёжки'),
-        text: () =>
-          this.market.isOpen
-            ? L('Close the market (✕ or <kbd>Esc</kbd>).', 'Закройте рынок (✕ или <kbd>Esc</kbd>).')
-            : !this.placingFood
-              ? L(
-                  `Now show her where. Click the hay button (or press <kbd>${HOTKEYS.food.label}</kbd>).`,
-                  `Теперь покажите ей, куда класть. Нажмите кнопку сена (или <kbd>${HOTKEYS.food.label}</kbd>).`,
-                )
-              : L(
-                  (TOUCH ? 'Long-press the pasture to mark a feeding spot (long-press it again to remove it)' : 'Shift+click the pasture to mark a feeding spot (Shift+click it again to remove it)') +
-                    '; she keeps hay on every ' +
-                    'empty spot near her. Mark one on each side of the fence, so the bulls and the cows both get fed.' +
-                    (spotSides() === 1 ? ' Now one on the other side.' : ''),
-                  (TOUCH ? 'Долгое нажатие на пастбище отмечает место кормёжки (ещё одно долгое нажатие его убирает)' : 'Shift+ЛКМ по пастбищу отмечает место кормёжки (повторное нажатие Shift+ЛКМ его убирает)') +
-                    '; если доярка проходит ' +
-                    'мимо пустого места кормёжки, она кладёт на него стог сена. Отметьте по месту с каждой стороны изгороди, чтобы сыты были и быки, и коровы.' +
-                    (spotSides() === 1 ? ' Теперь одно с другой стороны.' : ''),
-                ),
-        target: () => (this.market.isOpen ? this.market.bounds('close') : !this.placingFood ? this.hud.bounds('food') : this.pastureArea),
+        // Two ways: click the milk collector (marking feeding spots, then clicks on the pasture), or the hay tool with
+        // Shift+click (a long press on a phone).
+        text: () => {
+          const why = L(
+            'she keeps hay on every empty spot near her. Mark one on each side of the fence, so the bulls and the cows both get fed.',
+            'если доярка проходит мимо пустого места кормёжки, она кладёт на него стог сена. Отметьте по месту с каждой стороны изгороди, чтобы сыты были и быки, и коровы.',
+          );
+          const more = spotSides() === 1 ? L(' Now one on the other side.', ' Теперь одно с другой стороны.') : '';
+          if (this.market.isOpen) return L('Close the market (✕ or <kbd>Esc</kbd>).', 'Закройте рынок (✕ или <kbd>Esc</kbd>).');
+          if (this.feedSpotMode) {
+            return (
+              L(
+                TOUCH ? 'Tap the pasture to mark a feeding spot (tap it again to remove it); ' : 'Click the pasture to mark a feeding spot (click it again to remove it); ',
+                TOUCH ? 'Нажмите на пастбище, чтобы отметить место кормёжки (повторное нажатие его убирает); ' : 'ЛКМ по пастбищу отмечает место кормёжки (повторное нажатие ЛКМ его убирает); ',
+              ) + why + more
+            );
+          }
+          if (this.placingFood) {
+            return (
+              L(
+                TOUCH ? 'Long-press the pasture to mark a feeding spot (long-press it again to remove it); ' : 'Shift+click the pasture to mark a feeding spot (Shift+click it again to remove it); ',
+                TOUCH ? 'Долгое нажатие на пастбище отмечает место кормёжки (ещё одно долгое нажатие его убирает); ' : 'Shift+ЛКМ по пастбищу отмечает место кормёжки (повторное нажатие Shift+ЛКМ его убирает); ',
+              ) + why + more
+            );
+          }
+          return L(
+            `Now show her where. Click your milk collector: that switches on marking feeding spots. (Or click the hay button, <kbd>${HOTKEYS.food.label}</kbd>, and mark the spots with ${TOUCH ? 'a long press' : 'Shift+click'}.)`,
+            `Теперь покажите ей, куда класть. Нажмите на доярку — включится разметка мест кормёжки. (Или нажмите кнопку сена, <kbd>${HOTKEYS.food.label}</kbd>, и отмечайте места ${TOUCH ? 'долгим нажатием' : 'с Shift+ЛКМ'}.)`,
+          );
+        },
+        target: () => {
+          if (this.market.isOpen) return this.market.bounds('close');
+          if (this.feedSpotMode || this.placingFood) return this.pastureArea;
+          return this.workers[0]?.getBounds() ?? this.hud.bounds('food');
+        },
         done: () => spotSides() >= Math.min(2, fieldSides().count),
       },
       {
@@ -1692,8 +1826,9 @@ export class GameScene extends Phaser.Scene {
             '(время можно ускорить кнопкой +).',
         ),
         enter: () => {
-          // hay mode off, so the hay that counts is hers; and the piles already lying there don't count
+          // hay mode and spot marking off, so the hay that counts is hers; and the piles already lying there don't count
           this.setPlacingFood(null);
+          this.setFeedSpotMode(false);
           pilesBefore = new Set(this.foodPiles);
           // she pays for the hay out of the farm's coins: make sure there are enough for a few portions
           const gift = Math.max(0, this.hayPrice * 5 - this.coins);
@@ -2412,6 +2547,21 @@ export class GameScene extends Phaser.Scene {
       spotNeedsHay: (spot) => this.feedSpots.includes(spot) && !this.spotHasHay(spot),
       feed: (w, spot) => this.workerFeeds(w, spot),
     });
+    // a click on her switches straight to marking feeding spots (only Esc ends it); one who can't feed yet says so
+    worker.setInteractive({ useHandCursor: true });
+    worker.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      if (!p.leftButtonDown() || this.slaughterMode || this.feedSpotMode) return;
+      this.setFeedSpotMode(true);
+      if (!worker.feeds) {
+        this.floatText(
+          worker.x,
+          worker.y - worker.displayHeight - 8,
+          L(`${worker.workerName} can't feed yet: teach her at the market (Workers)`, `${worker.workerName} пока не умеет кормить: обучите её на рынке («Работники»)`),
+          '#faf6ed',
+          14,
+        );
+      }
+    });
     this.workers.push(worker);
     return worker;
   }
@@ -2877,7 +3027,15 @@ export class GameScene extends Phaser.Scene {
    * meat quality from animals the player slaughtered.
    */
   private observedTraits(): TraitSeries[] {
-    const milk = this.milkRecords.stats();
+    // the M.Sc. level's reference animals are measured too (milk for the cows only), as if a worker had recorded it
+    const milk: { cowId: number; averageQuality: number; averageGapMs: number | null }[] = [
+      ...this.milkRecords.stats(),
+      ...this.references
+        .filter((r) => r.sex === 'female')
+        .map((r) => ({ cowId: r.id, averageQuality: r.phenotype.milkQuality, averageGapMs: r.phenotype.milkInterval })),
+    ];
+    const meat = new Map(this.meatQualitySeen);
+    for (const r of this.references) meat.set(r.id, Math.round(r.phenotype.meatQuality));
     const howMilk = L(
       'Hire a milk collector and teach them record keeping (Market → Workers): their records give each cow\'s milk.',
       'Наймите доярку и обучите её ведению записей (Рынок → Работники): по её записям видно молоко каждой коровы.',
@@ -2889,7 +3047,7 @@ export class GameScene extends Phaser.Scene {
         key: 'size',
         label: L('Body size', 'Вес тела'),
         unit: L('% of average for its sex', '% от среднего для пола'),
-        values: new Map(this.sequenceRecords.map((r) => [r.animalId, Math.round(r.size * 100)])),
+        values: new Map(this.allRecords().map((r) => [r.animalId, Math.round(r.size * 100)])),
         howToGet: L('Sequence some animals.', 'Секвенируйте несколько животных.'),
       },
       {
@@ -2910,7 +3068,7 @@ export class GameScene extends Phaser.Scene {
         key: 'meatQuality',
         label: L('Meat marbling', 'Мраморность мяса'),
         unit: L('marbling score', 'балл мраморности'),
-        values: new Map(this.meatQualitySeen),
+        values: meat,
         howToGet: L('Marbling is seen when an animal is slaughtered.', 'Мраморность видно, когда животное забивают.'),
       },
     ];
@@ -2922,10 +3080,12 @@ export class GameScene extends Phaser.Scene {
     const add = (id: number | null) => {
       if (id === null || animals.has(id)) return;
       const live = this.animals.find((a) => a.id === id);
-      const sex = live?.sex ?? this.formerSexes.get(id);
-      const coat = live?.phenotype.coatColor ?? this.formerCoats.get(id);
+      // an institute animal (the guessing tutorial's have a breeding history): not on the farm, but not gone either
+      const reference = this.references.find((r) => r.id === id);
+      const sex = live?.sex ?? reference?.sex ?? this.formerSexes.get(id);
+      const coat = live?.phenotype.coatColor ?? reference?.phenotype.coatColor ?? this.formerCoats.get(id);
       if (!sex || !coat) return;
-      animals.set(id, { id, name: this.nameOf(id), sex, coat, gone: !live });
+      animals.set(id, { id, name: this.nameOf(id), sex, coat, gone: !live && !reference });
     };
     for (const c of this.crossings) [c.mother, c.father, c.calf].forEach(add);
     const crossings: PedigreeCrossing[] = this.crossings.map((c) => ({
@@ -2944,10 +3104,15 @@ export class GameScene extends Phaser.Scene {
     return this.animals.find((a) => a.id === id)?.sex ?? this.formerSexes.get(id);
   }
 
-  /** The animal's name ("Daisy"), or its number if unnamed ("Cow #3"); "†" marks animals that are gone. */
+  /**
+   * The animal's name ("Daisy"), or its number if unnamed ("Cow #3"); "†" marks animals that are gone. The M.Sc.
+   * level's university animals have their own names (and no "†": they are alive, just not here).
+   */
   private displayName(id: number): string {
     const live = this.animals.find((a) => a.id === id);
     if (live) return live.label;
+    const reference = this.references.find((r) => r.id === id);
+    if (reference) return referenceName(reference);
     return `${this.formerName(id) ?? L(`Animal #${id}`, `Животное №${id}`)} †`;
   }
 
@@ -2976,15 +3141,27 @@ export class GameScene extends Phaser.Scene {
   }
 
   private nameOf(id: number): string {
+    const reference = this.references.find((r) => r.id === id);
+    if (reference) return referenceName(reference);
     return this.animals.find((a) => a.id === id)?.label ?? this.formerName(id) ?? L(`Animal #${id}`, `Животное №${id}`);
   }
 
   /** What the player has on record about an animal, for its popup: parents, milk, calves. */
   private animalRecords(animal: Animal): AnimalRecord[] {
+    return this.recordsOf(animal.id);
+  }
+
+  /**
+   * What the player has on record about an animal by id — on the farm, gone, or one of the institute's: parents, milk
+   * (a worker's records, or the institute's), meat (seen at slaughter, or the institute's), calves.
+   */
+  private recordsOf(id: number): AnimalRecord[] {
     const out: AnimalRecord[] = [];
-    const parents = animal.parents ?? this.crossings.find((c) => c.calf === animal.id);
+    const live = this.animals.find((a) => a.id === id);
+    const reference = this.references.find((r) => r.id === id);
+    const parents = live?.parents ?? this.crossings.find((c) => c.calf === id);
     if (parents) out.push({ label: L('Parents', 'Родители'), text: `${this.displayName(parents.mother)} × ${this.displayName(parents.father)}` });
-    const milk = this.milkRecords.stats().find((m) => m.cowId === animal.id);
+    const milk = this.milkRecords.stats().find((m) => m.cowId === id);
     if (milk) {
       const gap = milk.averageGapMs === null ? '' : L(`, milked ${every(milk.averageGapMs)}`, `, доится ${every(milk.averageGapMs)}`);
       const cartons = count(milk.bottles, 'carton', 'cartons', 'упаковка', 'упаковки', 'упаковок');
@@ -3000,18 +3177,53 @@ export class GameScene extends Phaser.Scene {
             : [{ icon: 'cat-milkrate', text: every(milk.averageGapMs), title: L('How often she gives milk', 'Как часто доится') }]),
         ],
       });
+    } else if (reference?.sex === 'female') {
+      // an institute cow: her measured milk, from the institute's records
+      const { milkQuality, milkInterval } = reference.phenotype;
+      out.push({
+        label: L('Milk', 'Молоко'),
+        text: `${L('avg fat', 'ср. жирность')} ${fatText(milkQuality)}, ${L(`milked ${every(milkInterval)}`, `доится ${every(milkInterval)}`)}`,
+        items: [
+          { icon: 'cat-fat', text: fatText(milkQuality), title: L('Average fat', 'Средняя жирность') },
+          { icon: 'cat-milkrate', text: every(milkInterval), title: L('How often she gives milk', 'Как часто доится') },
+        ],
+      });
     }
-    const own = this.crossings.filter((c) => c.mother === animal.id || c.father === animal.id);
+    const meat = this.meatQualitySeen.get(id) ?? (reference ? Math.round(reference.phenotype.meatQuality) : undefined);
+    if (meat !== undefined) {
+      out.push({
+        label: L('Meat', 'Мясо'),
+        text: gradeText(meat),
+        items: [{ icon: 'cat-meat', text: gradeText(meat), title: L('Meat class (marbling)', 'Класс мяса (мраморность)') }],
+      });
+    }
+    const own = this.crossings.filter((c) => c.mother === id || c.father === id);
     const calves = own.flatMap((c) => (c.calf === null ? [] : [this.displayName(c.calf)]));
     const stillborn = own.filter((c) => c.stillborn).length;
     if (calves.length || stillborn) {
-      const shown = calves.length > 4 ? `${calves.slice(0, 4).join(', ')}, …` : calves.join(', ');
+      // every calf by name (the card wraps a long list)
       const parts = [];
-      if (calves.length) parts.push(`${calves.length} (${shown})`);
+      if (calves.length) parts.push(`${calves.length} (${calves.join(', ')})`);
       if (stillborn) parts.push(L(`${stillborn} stillborn`, `${stillborn} ${plural(stillborn, 'выкидыш', 'выкидыша', 'выкидышей')}`));
       out.push({ label: L('Calves', 'Телята'), text: parts.join(' + ') });
     }
     return out;
+  }
+
+  /**
+   * The DNA lab's card for an animal (on hovering its picture): as the field's card when it is on the farm (name,
+   * status, records); for one gone or the institute's, what is on record about it.
+   */
+  private animalInfo(id: number): { title: string; status: string; gone: boolean; records: AnimalRecord[] } {
+    const live = this.animals.find((a) => a.id === id);
+    const reference = this.references.find((r) => r.id === id);
+    // one gone from the farm (sold, slaughtered, dead) gets the field's grave instead of a status
+    const status = live
+      ? describeStatus(live)
+      : reference
+        ? L("From the institute's herd: your supervisor's records", 'Из стада института: данные научного руководителя')
+        : '';
+    return { title: this.displayName(id).replace(/ †$/, ''), status, gone: !live && !reference, records: this.recordsOf(id) };
   }
 
   // --- Herd -----------------------------------------------------------------
@@ -3126,6 +3338,7 @@ export class GameScene extends Phaser.Scene {
       this.animalPopup.dismiss();
       this.setSlaughterMode(false);
       this.setFenceMode(false);
+      this.feedSpotMode = false;
     }
     this.placingFood = food;
     this.hud.setFeedActive(food !== null);
@@ -3175,6 +3388,7 @@ export class GameScene extends Phaser.Scene {
       this.placingFood = null;
       this.hud.setFeedActive(false);
       this.feedHint?.setVisible(false);
+      this.feedSpotMode = false;
     }
     this.fenceMode = on;
     this.fenceStart = null;
@@ -3186,7 +3400,7 @@ export class GameScene extends Phaser.Scene {
 
   /** True while a tool (food placing, fence drawing) takes over clicks on the field. */
   private get toolActive(): boolean {
-    return this.placingFood !== null || this.fenceMode;
+    return this.placingFood !== null || this.fenceMode || this.feedSpotMode;
   }
 
   private updateBanner(): void {
@@ -3200,8 +3414,34 @@ export class GameScene extends Phaser.Scene {
         )
         .setBackgroundColor('#4a413ddd');
     }
-    // Only the fence tool has a banner (it says how to remove a fence); the others' hover notes say how they work.
-    this.modeBanner.setVisible(this.fenceMode);
+    if (this.feedSpotMode) {
+      this.modeBanner
+        .setText(
+          TOUCH
+            ? L('Tap: mark or remove a feeding spot  ·  Tap here when done', 'Нажатие — поставить или убрать место кормёжки  ·  Нажмите сюда — готово')
+            : L('Click: mark or remove a feeding spot  ·  Esc when done', 'ЛКМ — поставить или убрать место кормёжки  ·  Esc — готово'),
+        )
+        .setBackgroundColor('#684036ee');
+    }
+    // The fence tool and feeding-spot marking have a banner (how to remove, how to finish); the others' hover notes
+    // say how they work.
+    this.modeBanner.setVisible(this.fenceMode || this.feedSpotMode);
+    // a phone has no Esc key: there, tapping the banner ends feeding-spot marking
+    if (this.feedSpotMode && TOUCH) this.modeBanner.setInteractive({ useHandCursor: true });
+    else this.modeBanner.disableInteractive();
+  }
+
+  /** Marking feeding spots: a click on a milk collector starts it, Esc ends it (on a phone, a tap on the banner). */
+  private setFeedSpotMode(on: boolean): void {
+    if (on) {
+      this.animalPopup.dismiss();
+      this.setSlaughterMode(false);
+      this.setFenceMode(false);
+      this.setPlacingFood(null);
+    }
+    this.feedSpotMode = on;
+    this.applyToolCursor();
+    this.updateBanner();
   }
 
   private starve(a: Animal): void {
@@ -3226,6 +3466,7 @@ export class GameScene extends Phaser.Scene {
       this.hud.setFeedActive(false);
       this.feedHint?.setVisible(false);
       if (this.fenceMode) this.setFenceMode(false);
+      this.feedSpotMode = false;
     }
     this.slaughterMode = on;
     this.hud.setSlaughterActive(on);
@@ -3236,7 +3477,7 @@ export class GameScene extends Phaser.Scene {
 
   /** The cursor for the tool in use, also over animals: the axe (slaughter), the hay stack (feeding), the hammer (fences). */
   private applyToolCursor(): void {
-    const tool = this.slaughterMode ? this.axeCursor : this.placingFood ? this.hayCursor : this.fenceMode ? this.hammerCursor : '';
+    const tool = this.slaughterMode ? this.axeCursor : this.placingFood ? this.hayCursor : this.fenceMode ? this.hammerCursor : this.feedSpotMode ? 'crosshair' : '';
     const overAnimals = tool || 'pointer';
     this.input.setDefaultCursor(tool);
     for (const a of this.animals) if (a.input) a.input.cursor = overAnimals;

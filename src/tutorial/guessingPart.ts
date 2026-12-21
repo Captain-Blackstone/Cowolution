@@ -5,10 +5,11 @@ import type { HelpPictures } from '../ui/helpPictures';
 import type { CoatColor } from '../genetics/traits';
 import type { DemoLessons } from './demoHerd';
 import { L as tr, plural } from '../lang';
+import { artFileUrl } from '../art';
 
 /** What the guessing part needs from the game. */
 export interface GuessingHost {
-  /** Adds the previous owner's herd (records, breeding history) and says where its lessons are. */
+  /** Adds the institute's animals (genomes, traits and, only here, their breeding history) and says where its lessons are. */
   loadDemoHerd(): { lessons: DemoLessons; animals: number };
   readonly guesses: GeneGuesses;
   /** The DNA lab's window (the sequencing table). */
@@ -37,8 +38,9 @@ export interface GuessingHost {
 }
 
 /**
- * Tutorial part 3: working out what positions do from data. The previous owner's herd — real animals made
- * with this farm's genetics, all sequenced, with their breeding history — gives three worked examples, each
+ * Tutorial part 3: working out what positions do from data. The institute's 10 animals (as the M.Sc. level gives) —
+ * real animals made with this farm's genetics, all sequenced, with, only here, their breeding history — give three
+ * worked examples, each
  * ending with a guess saved to the notebook:
  *  1. a coat color (red) from the DNA lab's sequencing table;
  *  2. a lethal gene from the stillbirths, with the "Which position?" table in the analyst's office;
@@ -126,6 +128,8 @@ export function guessingSteps(host: GuessingHost, pics: HelpPictures): TutorialS
     'Откройте ДНК-лабораторию: нажмите на неё ЛКМ (или нажмите <kbd>L</kbd>).',
   );
   const sizeLabel = () => tr('Body size', 'Вес тела');
+  /** The institute's picture, as the DNA lab marks its animals with it. */
+  const instituteMark = `<img class="hp-inline" src="${artFileUrl('institute.png')}" alt="" style="width: 18px; vertical-align: -3px">`;
 
   return [
     {
@@ -139,14 +143,14 @@ export function guessingSteps(host: GuessingHost, pics: HelpPictures): TutorialS
       },
       text: () =>
         tr(
-          `The farm's previous owner left their records: ${herdSize} animals, every one fully sequenced, and the whole ` +
-            'breeding history, stillborn calves included. ' +
-            'We will work through three examples on this data: a coat color, a lethal gene and one additive trait. At the end ' +
-            `we will write all the guesses into the field notebook ${icon('notebook')}.`,
-          `Предыдущий владелец фермы оставил записи: ${herdSize} ${plural(herdSize, 'животное', 'животных', 'животных')}, ` +
-            'все полностью секвенированы, и всю историю скрещиваний, включая выкидыши. ' +
-            'На этих данных мы разберём три примера: масть, летальный ген и один количественный признак. В конце мы занесём ' +
-            `все догадки в полевой блокнот ${icon('notebook')}.`,
+          `Your supervisor shared the institute's records of ${herdSize} animals: every one fully sequenced, with their whole ` +
+            'breeding history, stillborn calves included. You will get similar data in the real game on the M.Sc. level. ' +
+            'We will work through three examples of how traits are inherited: a coat color, a lethal gene and one additive ' +
+            `trait. At the end we will write all the guesses into the field notebook ${icon('notebook')}.`,
+          `Научный руководитель поделился данными о ${herdSize} ${plural(herdSize, 'животном', 'животных', 'животных')} института: ` +
+            'все полностью секвенированы, и есть вся история их скрещиваний, включая выкидыши. Похожие данные вам будут даны ' +
+            'в настоящей игре на уровне «Магистр». Мы разберём три примера анализа наследования признаков: масть, летальный ген ' +
+            `и один количественный признак. В конце мы занесём все догадки в полевой блокнот ${icon('notebook')}.`,
         ),
     },
     {
@@ -160,10 +164,10 @@ export function guessingSteps(host: GuessingHost, pics: HelpPictures): TutorialS
       text: () =>
         rec().isOpen
           ? tr(
-              'Each row is an animal (the previous owner\'s are marked † — they are gone now), with its picture. Each ' +
-                'column is a DNA position, with the animal\'s two alleles there.',
-              'В каждой строке отображается геном одного животного и его внешний вид (животные предыдущего владельца помечены †, ' +
-                'их уже нет). Каждый столбец показывает позицию ДНК и два аллеля животного в ней.',
+              `Each row is an animal (the institute's are marked ${instituteMark}), with its picture. Each ` +
+                'of the 15 columns shows the animal\'s two alleles of one gene.',
+              `В каждой строке отображается геном одного животного и его внешний вид (животные института отмечены ${instituteMark}). ` +
+                'В каждом из 15 столбцов показаны два аллеля одного гена.',
             )
           : openRecords,
       target: () => (rec().isOpen ? rec().find('.seqres__tablewrap') : seqTarget()),
@@ -174,10 +178,10 @@ export function guessingSteps(host: GuessingHost, pics: HelpPictures): TutorialS
       text: () =>
         rec().isOpen
           ? tr(
-              'Red is recessive: a red animal has two red alleles. To see the red animals together, pick ' +
-                'Color in the Sort by menu.',
+              'Red is recessive: a red animal has two red alleles. To see the red animals together, switch the ' +
+                'Sort by menu from Recent to Color.',
               'Рыжая масть рецессивна: у рыжего животного два рыжих аллеля. Чтобы собрать рыжих особей вместе, ' +
-                'выберите «Масть» в меню «Порядок».',
+                'в меню «Порядок» поменяйте «Недавнее» на «Масть».',
             )
           : openRecords,
       // the Sort by menu; once it is open, its Color item
@@ -241,9 +245,9 @@ export function guessingSteps(host: GuessingHost, pics: HelpPictures): TutorialS
             `Нажмите ЛКМ на позицию ${pos(p.locus)} (её столбец): внизу откроется заметка о ней.`,
           );
         return tr(
-          `In the note for position ${pos(p.locus)}: set Affects to Coat color (black/brown/red) and allele ` +
+          `In the note for position ${pos(p.locus)}: set Affects to Coat color and allele ` +
             `${b(p.red)} to red (black and brown too, if you like), then press Save to notebook.`,
-          `В заметке о позиции ${pos(p.locus)} выберите «Влияет на»: «Масть (чёрная/бурая/рыжая)», для аллеля ` +
+          `В заметке о позиции ${pos(p.locus)} выберите «Влияет на»: «Масть», для аллеля ` +
             `${b(p.red)} — «рыжая» (можно и чёрную с бурой), затем нажмите «Сохранить в блокнот».`,
         );
       },
@@ -271,10 +275,8 @@ export function guessingSteps(host: GuessingHost, pics: HelpPictures): TutorialS
               )
             : !off().isOpen
               ? tr(
-                  `The shed attached to the DNA laboratory, boarded up with planks, is the Analyst’s ${icon('worker-analyst', 14)} office. Click it (or press <kbd>A</kbd>). ` +
-                    'Here are some coins for it.',
-                  `Пристройка к ДНК-лаборатории, заколоченная досками, — кабинет аналитика ${icon('worker-analyst', 14)}. Нажмите на неё ЛКМ (или нажмите <kbd>A</kbd>). ` +
-                    'Вот вам на него немного монет.',
+                  `The shed attached to the DNA laboratory, boarded up with planks, is the Analyst’s ${icon('worker-analyst', 14)} office. Click it (or press <kbd>A</kbd>).`,
+                  `Пристройка к ДНК-лаборатории, заколоченная досками, — кабинет аналитика ${icon('worker-analyst', 14)}. Нажмите на неё ЛКМ (или нажмите <kbd>A</kbd>).`,
                 )
               : tr(
                   'Hire the data analyst. They allow you to use two new tabs: the Stillborns analysis and the Associations. ' +
@@ -354,11 +356,11 @@ export function guessingSteps(host: GuessingHost, pics: HelpPictures): TutorialS
       },
       text: () =>
         tr(
-          `Position ${pos(L().lethal.locus)}, allele ${b(L().lethal.base)}: lethal. Avoid breeding two animals that ` +
+          `Position ${pos(L().lethal.locus)}, allele ${b(L().lethal.base)}: probably lethal. Avoid breeding two animals that ` +
             'both carry it. The more animals you sequence, the more alleles you see twice in living animals and can therefore ' +
             'rule them out. When records are limited, several positions may appear to harbor lethal alleles: in such cases, ' +
             'further breeding (or sequencing) can help clarify the situation.',
-          `Позиция ${pos(L().lethal.locus)}, аллель ${b(L().lethal.base)}: летальный. Не скрещивайте двух его носителей. ` +
+          `Позиция ${pos(L().lethal.locus)}, аллель ${b(L().lethal.base)}: вероятно, летальный. Не скрещивайте двух его носителей. ` +
             'Чем больше животных вы секвенируете, тем больше аллелей вы встретите в двух копиях у живых и, следовательно, сможете ' +
             'вычеркнуть такие гены из потенциально летальных. ' +
             'Когда записей мало, может показаться, что летальные аллели есть в нескольких позициях: в таких случаях ' +

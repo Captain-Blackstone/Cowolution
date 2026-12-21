@@ -17,3 +17,8 @@ export function fillEffectSelect(select: HTMLSelectElement, affects: string, val
   select.disabled = options.length === 0;
   if (select.value !== value) select.value = value;
 }
+
+/** Locks a position's "affects" dropdown where what it affects is known (the B.Sc. level); unlocks it otherwise. */
+export function lockIfKnown(select: HTMLSelectElement, known: boolean): void {
+  select.disabled = known;
+}

@@ -594,7 +594,7 @@ export class MarketWindow {
 
   private refreshSell(): void {
     const note = this.opts.markedNote?.();
-    this.hint.setText(L(`Right-click an item to sell it${note ? ` · ${note}` : ''}`, `ПКМ по товару — продать${note ? ` · ${note}` : ''}`));
+    this.hint.setText(L(`Right-click an item to sell it${note ? ` · ${note}` : ''}`, `ПКМ (правая кнопка мыши) по товару — продать${note ? ` · ${note}` : ''}`));
     this.refreshLastChance();
     const visible = this.visibleProducts();
     if (this.selected && !visible.includes(this.selected)) this.selected = null;

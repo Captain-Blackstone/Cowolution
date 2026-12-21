@@ -56,9 +56,11 @@ const QUIET_JOKES = [
 ];
 
 const esc = (t: string) => t.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[ch]!);
+/** Escapes a judge's line or an event note, then shows a *word* between asterisks in italics. */
+const rich = (t: string) => esc(t).replace(/\*([^*\n]+)\*/g, '<i>$1</i>');
 
 /**
- * "The Daily Udder": the farm's newspaper. Announces each yearly event on its
+ * "The Daily Udder" («Коровести с полей»): the farm's newspaper. Announces each yearly event on its
  * front page, and (from the top-bar button) shows the current event — with a
  * way to send animals to contests — the rent, and past news.
  */
@@ -71,7 +73,9 @@ export class NewsPanel {
   private verdict: string[] = [];
   /** Why the last championship entry didn't go ahead. */
   private finalNote = '';
-  private mode: 'panel' | 'announce' | 'evicted' = 'panel';
+  private mode: 'panel' | 'announce' | 'evicted' | 'welcome' = 'panel';
+  /** Runs once when the first issue (a new game's) is closed. */
+  private onWelcomeClosed: (() => void) | null = null;
   /** Opens the farm's statistics (from the game-over page). */
   private onStats: (() => void) | null = null;
 
@@ -168,6 +172,36 @@ export class NewsPanel {
     if (this.mode === 'evicted') return;
     (document.activeElement as HTMLElement | null)?.blur();
     this.dom.setVisible(false);
+    if (this.mode === 'welcome') {
+      this.mode = 'panel';
+      const done = this.onWelcomeClosed;
+      this.onWelcomeClosed = null;
+      done?.();
+    }
+  }
+
+  /**
+   * The first issue, at the start of a new game: what the game is about and how not to lose the farm (`story`, a
+   * paragraph each), then sections (the level's head start). `onClose` runs when it is closed.
+   */
+  welcome(
+    issue: {
+      readonly date: string;
+      readonly story: readonly string[];
+      readonly sections: readonly { readonly title: string; readonly html: string }[];
+    },
+    onClose: () => void,
+  ): void {
+    this.mode = 'welcome';
+    this.onWelcomeClosed = onClose;
+    this.title.textContent = L('The Daily Udder', 'Коровести с полей');
+    this.body.innerHTML = `
+      <div class="news__dateline">${esc(issue.date)} · ${L('First issue · Free', 'Первый выпуск · Бесплатно')}</div>
+      <h2 class="news__headline">${L('A NEW FARMER IN TOWN!', 'В ГОРОДЕ НОВЫЙ ФЕРМЕР!')}</h2>
+      ${issue.story.map((p) => `<p class="news__story">${p}</p>`).join('')}
+      ${issue.sections.map((sec) => `<section class="news__section news__welcome"><h3>${sec.title}</h3>${sec.html}</section>`).join('')}
+      <div class="news__buttons"><button type="button" data-action="close" class="news__primary">${L("Let's get to work!", 'За работу!')}</button></div>`;
+    this.dom.setVisible(true);
   }
 
   /** Front page for a new event. */
@@ -175,7 +209,7 @@ export class NewsPanel {
     this.mode = 'announce';
     this.chosen.clear();
     this.verdict = [];
-    this.title.textContent = L('The Daily Udder', 'Вымя сегодня');
+    this.title.textContent = L('The Daily Udder', 'Коровести с полей');
     this.body.innerHTML = `
       <div class="news__dateline">${esc(this.opts.dateOf(ev.startDay))} · ${L('Special edition · Price: one carrot', 'Специальный выпуск · Цена: одна морковка')}</div>
       <h2 class="news__headline">${esc(ev.headline)}</h2>
@@ -194,7 +228,7 @@ export class NewsPanel {
     this.onStats = onStats;
     this.mode = 'evicted';
     this.closeButton.style.display = 'none';
-    this.title.textContent = L('The Daily Udder', 'Вымя сегодня');
+    this.title.textContent = L('The Daily Udder', 'Коровести с полей');
     this.body.innerHTML = `
       <h2 class="news__headline">${L('FARM LOST OVER UNPAID RENT', 'ФЕРМУ ОТОБРАЛИ ЗА НЕУПЛАТУ АРЕНДЫ')}</h2>
       <p class="news__story">${L(
@@ -234,7 +268,7 @@ export class NewsPanel {
   }
 
   private render(): void {
-    this.title.textContent = L('Farm news', 'Новости фермы');
+    this.title.textContent = L('Farm news', 'Коровести с полей');
     const ev = this.opts.event();
     const rent = this.opts.rent();
     const parts: string[] = [];
@@ -244,7 +278,7 @@ export class NewsPanel {
       parts.push(`<section class="news__section"><h3>${esc(ev.title)}</h3>${this.factsHtml(ev)}`);
       if (ev.contest && ev.status === 'running') parts.push(this.contestHtml(ev));
       if (ev.delivery && ev.status === 'running') parts.push(this.deliveryHtml(ev));
-      if (ev.notes.length) parts.push(`<ul class="news__notes">${ev.notes.slice(-6).map((n) => `<li>${esc(n)}</li>`).join('')}</ul>`);
+      if (ev.notes.length) parts.push(`<ul class="news__notes">${ev.notes.slice(-6).map((n) => `<li>${rich(n)}</li>`).join('')}</ul>`);
       if (ev.earned) parts.push(`<div class="news__earned${ev.earned < 0 ? ' is-negative' : ''}">${L('So far:', 'Пока что:')} ${ev.earned > 0 ? '+' : ''}${coins(ev.earned)}</div>`);
       parts.push('</section>');
     } else {
@@ -354,7 +388,7 @@ export class NewsPanel {
       )}</div>
       <div class="news__progress"><span style="width:${Math.min(100, Math.round((100 * have) / need))}%"></span></div>
       <button type="button" data-action="deliver" class="news__primary" ${ready ? '' : 'disabled'}>${ready ? L(`Deliver all ${need}`, `Сдать все ${need}`) : L(`${need - have} more needed`, `Не хватает ещё ${need - have}`)}</button>
-      ${this.verdict.length ? `<div class="news__verdict">${this.verdict.map(esc).join('<br>')}</div>` : ''}
+      ${this.verdict.length ? `<div class="news__verdict">${this.verdict.map(rich).join('<br>')}</div>` : ''}
     </div>`;
   }
 
@@ -379,7 +413,7 @@ export class NewsPanel {
       )}</div>
       <div class="news__animals">${rows || `<i>${L('No animals here meet the requirement yet.', 'Подходящих животных пока нет.')}</i>`}</div>
       <button type="button" data-action="send" class="news__primary" ${ready ? '' : 'disabled'}>${c.showOnly ? L('Show to the judges', 'Показать судьям') : L('Send to the judges', 'Отправить судьям')}</button>
-      ${this.verdict.length ? `<div class="news__verdict">${this.verdict.map(esc).join('<br>')}</div>` : ''}
+      ${this.verdict.length ? `<div class="news__verdict">${this.verdict.map(rich).join('<br>')}</div>` : ''}
     </div>`;
   }
 

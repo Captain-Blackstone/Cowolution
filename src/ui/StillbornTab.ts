@@ -256,7 +256,7 @@ export class StillbornTab {
       })
       .join('');
     const head = loci
-      .map((l) => `<th class="${survival.has(l) ? 'is-survival' : ''}" data-locus="${l}" title="${survival.has(l) ? L('Marked “Calf survival” in Gene guesses', 'Отмечено «Выживаемость телят» в «Догадках о генах»') : ''}">${l + 1}</th>`)
+      .map((l) => `<th class="${survival.has(l) ? 'is-survival' : ''}" data-locus="${l}" title="${survival.has(l) ? L('Marked “Calf survival” in Gene guesses', 'Отмечено «Выживаемость» в «Догадках о генах»') : ''}">${l + 1}</th>`)
       .join('');
     const homoRows =
       BASES.map(

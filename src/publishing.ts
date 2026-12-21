@@ -31,6 +31,14 @@ const MENDELIAN: Record<string, { role: LocusRole; names: Record<string, string>
   calfSurvival: { role: 'lethal', names: { l: 'lethal', '+': 'normal' } },
 };
 
+/** What a position really affects, as an `affects` value (the B.Sc. level knows it from the start). */
+export function trueAffects(arch: GeneticArchitecture, i: number): string {
+  const locus = arch.loci[i];
+  if (locus.role === 'neutral') return 'none';
+  if (locus.role === 'additive') return locus.trait!;
+  return Object.keys(MENDELIAN).find((k) => MENDELIAN[k].role === locus.role)!;
+}
+
 /** Why a guess can't be published yet, or null if it can: it must say what the position affects and, unless that is nothing, what every base does there. */
 export function cannotPublish(guess: Readonly<LocusGuess>): string | null {
   if (guess.affects === '') return L('Say first what this position affects (or that it does nothing).', 'Сначала укажите, на что влияет эта позиция (или что ни на что).');

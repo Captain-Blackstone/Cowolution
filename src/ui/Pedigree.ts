@@ -69,6 +69,11 @@ export type Portrait = (coat: CoatColor, sex: Sex) => string;
 
 const NODE_W = 116;
 const NODE_H = 48;
+/** Where an animal's name starts in its box (right of the portrait), and how wide it may be. */
+const NAME_X = 54;
+const NAME_W = NODE_W - NAME_X - 5;
+/** The smallest the name's type gets to fit (then it is cut short with "…"). */
+const MIN_NAME_PX = 10;
 const H_GAP = 22;
 const ROW_H = 112;
 const PAD = 16;
@@ -228,14 +233,13 @@ export function renderPedigree(
     if (a) {
       const sexCls = a.sex === 'female' ? 'is-female' : 'is-male';
       const symbol = a.sex === 'female' ? '♀' : '♂';
-      const name = a.name.length > 11 ? `${a.name.slice(0, 10)}…` : a.name;
       const cls = `${a.gone ? ' is-gone' : ''}${focus?.others.has(a.id) ? ' is-other' : ''}${focus?.id === a.id ? ' is-selected is-focus' : ''}`;
       const note = focus?.others.has(a.id) ? L(' — the other parent of one of its calves', ' — второй родитель одного из её/его телят') : '';
-      html += `<g class="pedigree__node ${sexCls}${cls}" data-node="${n.key}" data-x="${n.x}" data-y="${n.y}" transform="translate(${n.x},${n.y})">
+      html += `<g class="pedigree__node ${sexCls}${cls}" data-node="${n.key}" data-x="${n.x}" data-y="${n.y}" data-name="${esc(a.name)}" transform="translate(${n.x},${n.y})">
         <title>${esc(a.name)}${a.gone ? L(' (gone)', ' (выбыл)') : ''}${note}</title>
         <rect width="${NODE_W}" height="${NODE_H}" rx="8"/>
         <image href="${portrait(a.coat, a.sex)}" x="4" y="7" width="46" height="33"/>
-        <text x="54" y="20" class="pedigree__name">${esc(name)}</text>
+        <text x="${NAME_X}" y="20" class="pedigree__name">${esc(a.name)}</text>
         <text x="54" y="38" class="pedigree__sub">${symbol}${a.gone ? ' †' : ''}</text>
       </g>`;
     } else {
@@ -292,4 +296,42 @@ export function animalTexts(history: BreedingHistory, a: PedigreeAnimal): string
   const texts = [birth ? birth.text : L(`${a.name}: bought — no recorded parents.`, `${a.name}: куплен(а) — родители не записаны.`)];
   if (own.length) texts.push(...own.map((c) => c.text.split('\n')[0]));
   return texts;
+}
+
+/**
+ * Makes every animal's name fit its box (Russian names are wider: "Корова №66"). Call once the tree is in the page: it
+ * measures with the font the page gives it. Every unnamed animal's kind stays on top and its number moves down next
+ * to ♀/♂ ("Корова" over "♀ №66"); any name still too wide gets smaller type (down to MIN_NAME_PX), then is cut short
+ * with "…". The full name is always in the box's tooltip.
+ */
+export function fitPedigreeNames(svg: SVGSVGElement): void {
+  const ctx = document.createElement('canvas').getContext('2d');
+  if (!ctx) return;
+  for (const node of svg.querySelectorAll<SVGGElement>('.pedigree__node[data-name]')) {
+    const nameEl = node.querySelector<SVGTextElement>('.pedigree__name');
+    const subEl = node.querySelector<SVGTextElement>('.pedigree__sub');
+    if (!nameEl || !subEl) continue;
+    const full = node.dataset.name ?? '';
+    const style = getComputedStyle(nameEl);
+    const size = parseFloat(style.fontSize) || 13;
+    const width = (text: string, px: number) => {
+      ctx.font = `${style.fontStyle} ${style.fontWeight} ${px}px ${style.fontFamily}`;
+      return ctx.measureText(text).width;
+    };
+    // every unnamed animal alike, whether or not its name would fit: the kind on top, the number below
+    const parts = /^(.+) ([№#]\s?\d+)$/.exec(full);
+    let line = full;
+    if (parts) {
+      line = parts[1];
+      nameEl.textContent = line;
+      const symbol = node.classList.contains('is-female') ? '♀' : '♂';
+      subEl.textContent = `${symbol} ${parts[2]}${node.classList.contains('is-gone') ? ' †' : ''}`;
+    }
+    if (width(line, size) <= NAME_W) continue;
+    let px = size;
+    while (px > MIN_NAME_PX && width(line, px) > NAME_W) px -= 0.5;
+    if (px !== size) nameEl.style.fontSize = `${px}px`;
+    while (line.length > 1 && width(line, px) > NAME_W) line = `${line.endsWith('…') ? line.slice(0, -2) : line.slice(0, -1)}…`;
+    nameEl.textContent = line;
+  }
 }

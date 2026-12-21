@@ -195,6 +195,9 @@ function inheritanceDemo(p: HelpPictures): { html: string; mount: (el: HTMLEleme
       const mutations: { k: number; i: number; was: string; now: string }[] = [];
       calf.forEach((c, k) =>
         c.bases.forEach((was, i) => {
+          // only in this example, so the caption reads well: never two mutations at the same position (one in each
+          // parent's chromosome); real calves can have them (genetics/inheritance.ts)
+          if (mutations.some((m) => m.i === i)) return;
           if (Math.random() < MUTATION_RATE) mutations.push({ k, i, was, now: 'ACGT'.replace(was, '')[Math.floor(Math.random() * 3)] });
         }),
       );
@@ -209,10 +212,10 @@ function inheritanceDemo(p: HelpPictures): { html: string; mount: (el: HTMLEleme
     const caption = (n: number): string => {
       const mutationText = d.mutations.length
         ? L(
-            `This time ${d.mutations.map((m) => `position ${m.i + 1} changed from ${baseText(m.was)} to ${baseText(m.now)}`).join(', and ')}.`,
-            `На этот раз ${d.mutations.map((m) => `позиция ${m.i + 1} сменилась с ${baseText(m.was)} на ${baseText(m.now)}`).join(', а ')}.`,
+            `This time ${d.mutations.map((m) => `in gene ${m.i + 1} allele ${baseText(m.was)} changed to ${baseText(m.now)}`).join(', and ')}.`,
+            `На этот раз ${d.mutations.map((m) => `в гене ${m.i + 1} аллель ${baseText(m.was)} сменился на ${baseText(m.now)}`).join(', а ')}.`,
           )
-        : L('This time none did — that happens to about half the calves.', 'На этот раз мутаций нет — так бывает примерно у половины телят.');
+        : L('This time none did — that happens to about one calf in five.', 'На этот раз мутаций нет — так бывает примерно у каждого пятого телёнка.');
       return [
         '',
         L(
@@ -225,8 +228,8 @@ function inheritanceDemo(p: HelpPictures): { html: string; mount: (el: HTMLEleme
         ),
         L('The calf gets one random chromosome from each parent.', 'Телёнок получает от каждого родителя по одной случайной хромосоме.'),
         L(
-          `Mutation: each position has a ${pct(MUTATION_RATE)} chance to turn into another allele. ${mutationText}`,
-          `Мутация: в каждой позиции с вероятностью ${pct(MUTATION_RATE)} аллель может смениться на другой. ${mutationText}`,
+          `Mutation: each gene has a ${pct(MUTATION_RATE)} chance to turn into another allele. ${mutationText}`,
+          `Мутация: в каждом гене с вероятностью ${pct(MUTATION_RATE)} аллель может смениться на другой. ${mutationText}`,
         ),
       ][n];
     };
@@ -524,7 +527,7 @@ function allelesTable(p: HelpPictures): string {
   const none = '<span class="tut-at__none">—</span>';
   const normal = `<span class="tut-at__normal">${L('normal', 'обычный')}</span>`;
   const skull = `<span>${p.icon('cat-lethal', 20)}</span>`;
-  // [position (1-based), what it does, cells for A, C, G, T]
+  // [gene (position, 1-based), what it does, cells for A, C, G, T]
   const cols: [number, string, [string, string, string, string]][] = [
     [1, L('size', 'вес тела'), [add('cat-size', dec('+0.04×')), add('cat-size', '0'), add('cat-size', dec('−0.03×')), add('cat-size', dec('+0.01×'))]],
     [2, L('coat color', 'масть'), [cow('black', 'black'), cow('brown', 'brown'), cow('brown', 'brown'), cow('red', 'red')]],
@@ -533,7 +536,7 @@ function allelesTable(p: HelpPictures): string {
     [6, L('milk fat', 'жирность молока'), [add('cat-fat', '0'), add('cat-fat', dec('+0.3%')), add('cat-fat', dec('−0.2%')), add('cat-fat', dec('+0.1%'))]],
     [7, L('patches', 'пятнистость'), [cow('black', 'solid'), cow('black-white', 'patches'), cow('black', 'solid'), cow('black-white', 'patches')]],
   ];
-  const head = `<tr><th></th>${cols.map(([pos, what]) => `<th>${L('Position', 'Позиция')} ${pos}<div class="tut-at__what">${what}</div></th>`).join('')}</tr>`;
+  const head = `<tr><th></th>${cols.map(([pos, what]) => `<th>${L('Gene', 'Ген')} ${pos}<div class="tut-at__what">${what}</div></th>`).join('')}</tr>`;
   const rows = BASES.map((b, i) => `<tr><th><span class="tut-base base base--${b}">${b}</span></th>${cols.map((c) => `<td>${c[2][i]}</td>`).join('')}</tr>`).join('');
   return `<div class="hp-box tut-at"><table><thead>${head}</thead><tbody>${rows}</tbody></table></div>`;
 }
@@ -601,16 +604,18 @@ export function geneticsSteps(p: HelpPictures): TutorialStep[] {
         L(
           'The goal of the game is to breed a perfect cow for the Super-Cow Championship. To do it, you will have to guess ' +
             'which genes are responsible for which traits and which versions of these genes (<i>alleles</i>) improve/degrade them. ' +
-            'To succeed you need to know how genetics works on this farm. This is what this tutorial is about.',
+            'To succeed, you need to understand how genetics works in the game. This is what the first part of the tutorial is about. ' +
+            'Although we made some simplifications, the general principles from the game work in real life too.',
           'Цель игры — вывести идеальную корову для конкурса «Пластилиновая Корова». Для этого вам предстоит догадаться, ' +
             'какие гены отвечают за какие признаки и какие варианты этих генов (<i>аллели</i>) их улучшают или ухудшают. ' +
-            'Чтобы преуспеть, нужно понимать, как устроена генетика на вашей ферме. Этому и посвящена первая часть обучения.',
+            'Чтобы преуспеть, нужно понимать, как устроена генетика в игровом процессе. Этому и посвящена первая часть обучения. ' +
+            'Хоть мы и допустили некоторые упрощения, общие принципы из игры работают и в реальности.',
         ) +
         L(
-          `<p>There are 6 traits that genes control: ${cowIcon('black-white')} coat color, ${icon('cat-milkrate')} milk rate, ` +
+          `<p>In the game, genes control 6 traits: ${cowIcon('black-white')} coat color, ${icon('cat-milkrate')} milk rate, ` +
             `${icon('cat-fat')} milk quality (fat content), ${icon('cat-size')} body size, ${icon('cat-meat')} meat quality (marbling) ` +
             `and ${icon('cat-lethal')} calf survival.</p>`,
-          `<p>Гены управляют 6 признаками: ${cowIcon('black-white')} масть, ${icon('cat-milkrate')} удойность, ` +
+          `<p>В игре гены управляют 6 признаками: ${cowIcon('black-white')} масть, ${icon('cat-milkrate')} удойность, ` +
             `${icon('cat-fat')} качество молока (жирность), ${icon('cat-size')} вес тела, ${icon('cat-meat')} качество мяса (мраморность) ` +
             `и ${icon('cat-lethal')} выживаемость телят.</p>`,
         ) +
@@ -623,24 +628,29 @@ export function geneticsSteps(p: HelpPictures): TutorialStep[] {
         L(
           'Genes are organized into chromosomes. Each animal has two chromosomes, one from mother and one from father. Each ' +
             'chromosome contains the full set of genes, but gene variants (<i>alleles</i>) may differ between the two chromosomes.' +
-            `<p>In the game a gene is represented by a single position and there are a total of ${NUM_LOCI} of them. Each gene ` +
-            `(position) can have one of four alleles: ${baseText('A')}, ${baseText('T')}, ${baseText('G')}, or ${baseText('C')}.</p>`,
+            `<p>In the game, a gene is a single position, and there are ${NUM_LOCI} of them*. Each gene can have its own variant ` +
+            `(allele): ${baseText('A')}, ${baseText('T')}, ${baseText('G')} or ${baseText('C')}.</p>`,
           'Гены расположены на хромосомах. У каждого животного две хромосомы: одна от матери, другая от отца. Каждая ' +
             'хромосома содержит полный набор генов, но варианты генов (<i>аллели</i>) на двух хромосомах могут различаться.' +
-            `<p>В игре ген — это одна позиция, и всего их ${NUM_LOCI}. В каждом гене (позиции) может стоять один из четырёх ` +
-            `аллелей: ${baseText('A')}, ${baseText('T')}, ${baseText('G')} или ${baseText('C')}.</p>`,
+            `<p>В игре ген — это одна позиция, и всего их ${NUM_LOCI}*. Каждый ген может иметь свой вариант (аллель): ` +
+            `${baseText('A')}, ${baseText('T')}, ${baseText('G')} или ${baseText('C')}.</p>`,
         ) +
         // the calf of the "From parents to calf" card, beside its two chromosomes
-        genomeFigure(p.cow('brown-white', { scale: 0.62 })),
+        genomeFigure(p.cow('brown-white', { scale: 0.62 })) +
+        // the footnote to "15*"
+        L(
+          '<p class="tut-footnote">*In reality, animals have tens of thousands of genes, and each of them is made of thousands of positions.</p>',
+          '<p class="tut-footnote">*В реальности у животных десятки тысяч генов и каждый состоит из тысяч позиций.</p>',
+        ),
     },
     {
       title: L('From parents to calf', 'От родителей к телёнку'),
       wide: true,
       text:
         L(
-          'Each parent passes on one of its two chromosomes, but first the two are cut at one random point and swap ends ' +
+          'Each parent passes one of its two chromosomes on to the calf, but first the chromosomes are cut at one random point and swap ends ' +
             `(<i>recombination</i>). Then, rarely (${pct(MUTATION_RATE)} per position), an allele mutates into another one.`,
-          'Каждый родитель передаёт одну из двух своих хромосом, но сначала они разрезаются в одной случайной точке и обмениваются ' +
+          'Каждый родитель передаёт телёнку одну из двух своих хромосом, но сначала хромосомы разрезаются в одной случайной точке и обмениваются ' +
             `концами (<i>рекомбинация</i>). Затем происходят мутации (вероятность ${pct(MUTATION_RATE)} на позицию).`,
         ) +
         inheritance.html +
@@ -657,11 +667,11 @@ export function geneticsSteps(p: HelpPictures): TutorialStep[] {
       wide: true,
       text:
         L(
-          `Here is one position (gene). The mother and the father both have alleles ${baseText('A')} and ${baseText('G')}. Every calf gets one allele from ` +
+          `Here is one gene. In both the mother and the father it comes in two variants: alleles ${baseText('A')} and ${baseText('G')}. Every calf gets one allele from ` +
             `each parent at random. Press Breed a few times and watch the outcomes: about a quarter of the calves are ${baseText('AA')}, half ` +
             `are ${baseText('AG')} and a quarter are ${baseText('GG')}. ${baseText('AG')} is twice as common because it comes about in two ways: ${baseText('A')} from the mother and ${baseText('G')} from ` +
             'the father, or the other way around.',
-          `Рассмотрим одну позицию (ген). И у матери, и у отца аллели ${baseText('A')} и ${baseText('G')}. Каждый телёнок получает от каждого родителя ` +
+          `Рассмотрим один ген. И у матери, и у отца он представлен двумя вариантами — аллели ${baseText('A')} и ${baseText('G')}. Каждый телёнок получает от каждого родителя ` +
             `по одному случайному аллелю. Нажмите кнопку несколько раз и посмотрите на результат: примерно четверть телят — ${baseText('AA')}, половина — ` +
             `${baseText('AG')} и четверть — ${baseText('GG')}. ${baseText('AG')} встречается вдвое чаще, потому что получается двумя способами: ${baseText('A')} от матери и ${baseText('G')} от ` +
             'отца или наоборот.',
@@ -674,9 +684,9 @@ export function geneticsSteps(p: HelpPictures): TutorialStep[] {
       wide: true,
       text:
         L(
-          `So, each gene (position) is responsible for one trait (or none) and each allele (${baseText('A')}, ${baseText('T')}, ` +
+          `So, each gene is responsible for one breeding trait (or none) and each allele (${baseText('A')}, ${baseText('T')}, ` +
             `${baseText('G')}, ${baseText('C')}) has its own effect.`,
-          `Итак, каждый ген (позиция) отвечает за один признак (или ни за какой), и у каждого аллеля (${baseText('A')}, ${baseText('T')}, ` +
+          `Итак, каждый ген отвечает за один селекционный признак (или ни за какой), и у каждого аллеля (${baseText('A')}, ${baseText('T')}, ` +
             `${baseText('G')}, ${baseText('C')}) есть свой эффект.`,
         ) +
         allelesTable(p),
@@ -768,12 +778,12 @@ export function geneticsSteps(p: HelpPictures): TutorialStep[] {
         ) +
         copiesBars(false, true) +
         L(
-          '<p>What you see in an additive trait is genes + randomness (how well the animal was raised, fed as a calf…). Calves ' +
-            'inherit the genes, not the luck. The trait\'s heritability is how much of the differences between animals comes ' +
+          '<p>What you see in an additive trait is genes + randomness (how well the animal was raised, fed as a calf…). ' +
+            'The trait\'s heritability is how much of the differences between animals comes ' +
             `from the genes vs randomness: about ${pct(HERITABILITY.bodySize)} for size, ${pct(HERITABILITY.milkQuality)} ` +
             `for milk fat, only ${pct(HERITABILITY.milkInterval)} for milk rate.</p>`,
           '<p>Значение количественного признака зависит от генов и случайных факторов среды (как животное растили, как кормили ' +
-            'телёнком…). Телята наследуют гены, но не случайность. Наследуемость признака — это то, насколько различия между ' +
+            'телёнком…). Наследуемость признака — это то, насколько различия между ' +
             `животными объясняются генами, а не случайностью: около ${pct(HERITABILITY.bodySize)} для веса тела, ${pct(HERITABILITY.milkQuality)} ` +
             `для жирности молока и всего ${pct(HERITABILITY.milkInterval)} для удойности.</p>`,
         ) +
@@ -797,13 +807,13 @@ export function geneticsSteps(p: HelpPictures): TutorialStep[] {
       wide: true,
       text:
         L(
-          'Now you know how genetics works on this farm! Your goal as a breeder is to identify which genes are ' +
+          'Now you know how genetics works in the game! Your goal as a breeder is to identify which genes are ' +
             'responsible for which traits and, furthermore, which versions of the genes (alleles) improve the traits. Then you ' +
             'can breed animals that have "good" alleles at important positions.' +
             '<p>Part 3 of the tutorial will teach you the basic techniques of how to do it. Briefly, breeding gives you new allele ' +
             'combinations; the DNA lab reads the genomes; a data analyst helps to analyse the data. Write what you learn in the ' +
             `notebook\'s ${icon('notebook')} Gene guesses. Part way through a game it might look like this:</p>`,
-          'Теперь вы знаете, как устроена генетика на вашей ферме! Ваша цель как селекционера — выяснить, какие гены отвечают ' +
+          'Теперь вы знаете, как устроена генетика в игре! Ваша цель как селекционера — выяснить, какие гены отвечают ' +
             'за какие признаки и, более того, какие варианты генов (аллели) эти признаки улучшают. Тогда вы сможете выводить ' +
             'животных с «хорошими» аллелями в важных позициях.' +
             '<p>С основными приёмами генетической дедукции можно ознакомиться в части 3 обучения. Вкратце: скрещивание даёт новые сочетания аллелей, ДНК-лаборатория ' +

@@ -9,6 +9,8 @@ import { PositionEditor, type GuessDrafts } from './PositionEditor';
 import type { CoatColor } from '../genetics/traits';
 import { drawnSize, type Sex } from '../objects/Animal';
 import { isTextEntry, keepKeyInWindow } from './keys';
+import { artFileUrl } from '../art';
+import { fillRecords, recordIconUrls, type AnimalRecord } from './AnimalPopup';
 
 /** What the sequencer has read of one animal's genotype, merged over all its runs. */
 export interface SequenceRecord {
@@ -84,6 +86,16 @@ export interface SequencingRecordsOptions {
   /** Name of an animal, living or not ("Daisy", or "Cow #3" if unnamed). */
   nameOf(animalId: number): string;
   isAlive(animalId: number): boolean;
+  /** One of the M.Sc. level's institute animals: not on the farm, but not dead either (marked with the institute's picture). */
+  isReference(animalId: number): boolean;
+  /** What the card on hovering an animal's picture shows: as the field's animal card (name, status, records). */
+  animalInfo(animalId: number): {
+    readonly title: string;
+    readonly status: string;
+    /** Gone from the farm: the card shows the field's grave beside the name. */
+    readonly gone: boolean;
+    readonly records: readonly AnimalRecord[];
+  };
   /** A living calf's growth, 0…1; null for a grown-up animal or one no longer on the farm. */
   growth(animalId: number): number | null;
   /** Unsaved guesses, shared with the analyst's office (saved ones go to the notebook's Gene guesses). */
@@ -147,6 +159,9 @@ export class SequencingRecords {
   /** Which animals the table shows: all, only cows, or only bulls. */
   private sexShown: 'all' | Sex = 'all';
   private hideDead = false;
+  /** Hide the M.Sc. level's institute animals (their toggle shows only when there are some). */
+  private hideRefs = false;
+  private refToggle!: HTMLElement;
   /** The genotype filter: per position, '' (any), one base (at least one copy) or two (exactly that pair, any order). */
   private readonly geno: string[] = Array(NUM_LOCI).fill('');
   private readonly genoMenu: HTMLDetailsElement;
@@ -156,6 +171,9 @@ export class SequencingRecords {
   private cellBases: readonly Base[] = [];
 
   private readonly card: HTMLElement;
+  /** The card shown while the pointer is on an animal's picture (its name, status and records). */
+  private readonly info: HTMLElement;
+  private readonly iconUrl: (key: string) => string;
 
   /** Coat pictures as data URLs, by texture key. */
   private readonly portraits = new Map<string, string>();
@@ -212,6 +230,7 @@ export class SequencingRecords {
               <button type="button" data-sex="all" class="is-active">${L('All', 'Всех')}</button><button type="button" data-sex="female">${L('Cows', 'Коров')}</button><button type="button" data-sex="male">${L('Bulls', 'Быков')}</button>
             </span>
             <label class="seqres__hidedead" title="${L('Dead animals are shown — click to hide them', 'Мёртвые животные показаны — нажмите, чтобы скрыть')}"><input type="checkbox" data-hide-dead /><span class="seqres__nograve"><img data-grave-icon alt="${L('Hide dead', 'Скрыть мёртвых')}" /></span></label>
+            <label class="seqres__hidedead seqres__hideref" style="display: none" title="${L("The institute's animals are shown — click to hide them", 'Животные института показаны — нажмите, чтобы скрыть')}"><input type="checkbox" data-hide-ref /><span class="seqres__nograve"><img src="${artFileUrl('institute.png')}" alt="${L("Hide the institute's animals", 'Скрыть животных института')}" /></span></label>
           </div>
           <button type="button" class="seqres__close" title="${L('Close (Esc)', 'Закрыть (Esc)')}">✕</button>
         </div>
@@ -271,6 +290,16 @@ export class SequencingRecords {
       hideDead.parentElement!.title = hideDead.checked
         ? L('Dead animals are hidden — click to show them', 'Мёртвые животные скрыты — нажмите, чтобы показать')
         : L('Dead animals are shown — click to hide them', 'Мёртвые животные показаны — нажмите, чтобы скрыть');
+      this.refresh();
+    });
+    // Hiding the M.Sc. level's institute animals, the same way (the institute's picture, crossed out while hidden).
+    this.refToggle = el.querySelector<HTMLElement>('.seqres__hideref')!;
+    const hideRefs = el.querySelector<HTMLInputElement>('[data-hide-ref]')!;
+    hideRefs.addEventListener('change', () => {
+      this.hideRefs = hideRefs.checked;
+      this.refToggle.title = hideRefs.checked
+        ? L("The institute's animals are hidden — click to show them", 'Животные института скрыты — нажмите, чтобы показать')
+        : L("The institute's animals are shown — click to hide them", 'Животные института показаны — нажмите, чтобы скрыть');
       this.refresh();
     });
 
@@ -345,6 +374,23 @@ export class SequencingRecords {
       if (isTextEntry(e.target) || e.key === 'Enter') e.stopPropagation();
     });
 
+    // Hovering an animal's picture shows its card, as clicking it on the field does (read only: no buttons here).
+    this.iconUrl = recordIconUrls(scene);
+    this.info = document.createElement('div');
+    this.info.className = 'animal-card seqres__info';
+    this.info.style.display = 'none';
+    el.appendChild(this.info);
+    this.body.addEventListener('pointerover', (e) => {
+      const cell = (e.target as HTMLElement).closest<HTMLElement>('.seqres__looks');
+      const id = Number(cell?.closest('tr')?.dataset.animal);
+      if (cell && Number.isFinite(id)) this.showInfo(id, cell);
+    });
+    this.body.addEventListener('pointerout', (e) => {
+      const cell = (e.target as HTMLElement).closest('.seqres__looks');
+      if (cell && !cell.contains(e.relatedTarget as Node | null)) this.hideInfo();
+    });
+    el.querySelector('.seqres__tablewrap')?.addEventListener('scroll', () => this.hideInfo());
+
     this.dom = scene.add
       .dom(GAME_WIDTH / 2, GAME_HEIGHT / 2, el)
       .setDepth(HUD_DEPTH + 50)
@@ -372,6 +418,7 @@ export class SequencingRecords {
 
   close(): void {
     (document.activeElement as HTMLElement | null)?.blur();
+    this.hideInfo();
     this.dom.setVisible(false);
   }
 
@@ -407,11 +454,58 @@ export class SequencingRecords {
     });
   }
 
+  /** Shows an animal's card beside its picture (`cell`), kept inside the window. */
+  private showInfo(animalId: number, cell: HTMLElement): void {
+    const { title, status, gone, records } = this.opts.animalInfo(animalId);
+    this.info.innerHTML = `<div class="animal-card__head"><span class="animal-card__title"></span><span class="animal-card__status"></span></div>
+      <div class="animal-card__records"></div>`;
+    this.info.querySelector('.animal-card__title')!.textContent = title;
+    const statusEl = this.info.querySelector<HTMLElement>('.animal-card__status')!;
+    statusEl.textContent = status;
+    if (gone && this.scene.textures.exists('grave')) {
+      const grave = document.createElement('img');
+      grave.className = 'seqres__info-grave';
+      grave.src = textureDataUrl(this.scene, 'grave');
+      grave.alt = '';
+      statusEl.appendChild(grave);
+    }
+    fillRecords(this.info.querySelector('.animal-card__records')!, records, this.iconUrl);
+    this.info.style.display = '';
+    // the window is drawn scaled to fit: work in its own (unscaled) pixels
+    const root = this.info.parentElement!;
+    const rb = root.getBoundingClientRect();
+    const cb = cell.getBoundingClientRect();
+    const scale = rb.width / root.offsetWidth || 1;
+    const w = this.info.offsetWidth;
+    const h = this.info.offsetHeight;
+    let x = (cb.right - rb.left) / scale + 6;
+    if (x + w > GAME_WIDTH - 8) x = (cb.left - rb.left) / scale - w - 6;
+    const y = Math.min(Math.max(8, (cb.top - rb.top) / scale - 6), GAME_HEIGHT - h - 8);
+    this.info.style.left = `${Math.max(8, x)}px`;
+    this.info.style.top = `${y}px`;
+  }
+
+  private hideInfo(): void {
+    this.info.style.display = 'none';
+  }
+
   refresh(): void {
+    this.hideInfo();
     if (!this.isOpen) return;
     const all = this.opts.records();
+    // the institute toggle only on a farm that has institute animals (the M.Sc. level)
+    const hasRefs = all.some((r) => this.opts.isReference(r.animalId));
+    this.refToggle.style.display = hasRefs ? '' : 'none';
     const records = this.sorted(
-      all.filter((r) => (this.sexShown === 'all' || r.sex === this.sexShown) && !(this.hideDead && !this.opts.isAlive(r.animalId)) && this.genoMatches(r.loci)),
+      all.filter((r) => {
+        const reference = this.opts.isReference(r.animalId);
+        return (
+          (this.sexShown === 'all' || r.sex === this.sexShown) &&
+          !(this.hideDead && !this.opts.isAlive(r.animalId) && !reference) &&
+          !(this.hideRefs && reference) &&
+          this.genoMatches(r.loci)
+        );
+      }),
     );
     const genoCount = this.geno.filter(Boolean).length;
     this.genoMenu.querySelector('[data-geno-label]')!.textContent = L('Genotype', 'Генотип') + (genoCount ? ` (${genoCount})` : '');
@@ -426,7 +520,12 @@ export class SequencingRecords {
         all.length
           ? this.geno.some(Boolean)
             ? L('No animal has this genotype (animals not sequenced at a position you typed are left out).', 'Ни у одного животного нет такого генотипа (животные, у которых эта позиция не прочитана, не показываются).')
-            : L('Every sequenced animal is hidden — show All, or click the crossed-out grave to show the dead.', 'Все секвенированные животные скрыты — выберите «Всех» или нажмите на зачёркнутую могилу, чтобы показать мёртвых.')
+            : hasRefs
+              ? L(
+                  "Every sequenced animal is hidden — show All, or click a crossed-out picture: the grave shows the dead, the institute its animals.",
+                  'Все секвенированные животные скрыты — выберите «Всех» или нажмите на зачёркнутый значок: могила покажет мёртвых, институт — своих животных.',
+                )
+              : L('Every sequenced animal is hidden — show All, or click the crossed-out grave to show the dead.', 'Все секвенированные животные скрыты — выберите «Всех» или нажмите на зачёркнутую могилу, чтобы показать мёртвых.')
           : L('No animals sequenced yet. Drag an animal onto the DNA lab to read its DNA.', 'Пока никто не секвенирован. Перетащите животное на ДНК-лабораторию, чтобы прочитать его ДНК.')
       }</td></tr>`;
     }
@@ -437,9 +536,16 @@ export class SequencingRecords {
       const m = measured.get(r.animalId);
       tr.dataset.animal = String(r.animalId);
       const alive = this.opts.isAlive(r.animalId);
+      const reference = this.opts.isReference(r.animalId);
+      // after the name: ✎ to rename a living animal, the institute's picture for an institute animal (M.Sc.), † for one that is gone
+      const mark = alive
+        ? `<button type="button" class="seqres__rename" title="${L('Rename', 'Переименовать')}">✎</button>`
+        : reference
+          ? ` <img class="seqres__ref" src="${artFileUrl('institute.png')}" alt="${L('institute', 'институт')}" title="${L("From the institute's herd: your supervisor's records", 'Из стада института: данные научного руководителя')}">`
+          : ' †';
       tr.innerHTML =
-        `<th class="seqres__animal${alive ? '' : ' is-gone'}">
-           <span class="seqres__grip" title="${L('Drag to reorder', 'Перетащите, чтобы переставить')}">⠿</span><span class="seqres__sex">${r.sex === 'female' ? '♀' : '♂'}</span> <span class="seqres__name"${alive ? ` title="${L('Double-click to rename', 'Двойное нажатие ЛКМ — переименовать')}"` : ''}>${escapeHtml(this.opts.nameOf(r.animalId))}</span>${alive ? `<button type="button" class="seqres__rename" title="${L('Rename', 'Переименовать')}">✎</button>` : ' †'}</th>` +
+        `<th class="seqres__animal${alive || reference ? '' : ' is-gone'}">
+           <span class="seqres__grip" title="${L('Hold to drag the row to a new place', 'Зажмите, чтобы перетащить строку на новое место')}">⠿</span><span class="seqres__sex">${r.sex === 'female' ? '♀' : '♂'}</span> <span class="seqres__name"${alive ? ` title="${L('Double-click to rename', 'Двойное нажатие ЛКМ — переименовать')}"` : ''}>${escapeHtml(this.opts.nameOf(r.animalId))}</span>${mark}</th>` +
         `<td class="seqres__looks"><img src="${this.portrait(r.coat, r.sex)}" alt="" style="width:${lookWidth(realSize(r, this.opts.growth(r.animalId)))}px"></td>` +
         MEASURE_COLS.filter((c) => this.columns.has(c.key)).map((c) => cell(m?.[c.key])).join('') +
         `<td class="seqres__chr"><span>1</span><span>2</span></td>` +

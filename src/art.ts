@@ -31,6 +31,11 @@ export function switchDesign(to: Design): void {
 const DESIGN = currentDesign();
 const ART = DESIGN === 'painted' ? ART_PAINTED : ART_CLAY;
 const ART_DIR = DESIGN === 'painted' ? 'art-painted' : 'art';
+
+/** The address of a file in the current design's art folder (public/art or public/art-painted), by its file name. */
+export function artFileUrl(file: string): string {
+  return `${import.meta.env.BASE_URL ?? '/'}${ART_DIR}/${file}`;
+}
 if (typeof document !== 'undefined') document.body.classList.toggle('design-painted', DESIGN === 'painted');
 
 /**

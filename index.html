@@ -156,6 +156,9 @@
       .seq-dialog__summary { font-size: 14px; font-weight: bold; }
       .seq-dialog__summary.is-warning { color: #b8422e; }
       .seqres { position: relative; background: rgba(0, 0, 0, 0.45); }
+      /* the DNA lab's card on hovering an animal's picture: the field's animal card, floating beside it */
+      .seqres__info { position: absolute; z-index: 70; width: max-content; max-width: 330px; pointer-events: none; }
+      .seqres__info-grave { height: 20px; width: auto; vertical-align: -4px; }
       .seqres__card {
         position: absolute; left: 50%; top: calc(50% + 26px); transform: translate(-50%, -50%);
         width: 930px; height: 560px; box-sizing: border-box; padding: 12px 16px; display: flex; flex-direction: column; gap: 8px;
@@ -295,6 +298,8 @@
       .seqres__table tbody tr.is-dragging { outline: 2px solid #868269; outline-offset: -2px; }
       .seqres__hidedead { margin-left: 8px; font-weight: normal; font-size: 13px; color: #807e73; display: flex; align-items: center; gap: 3px; cursor: pointer; }
       .seqres__hidedead img { width: 26px; height: auto; display: block; }
+      /* an institute animal's mark after its name (M.Sc.): the institute's picture, about the name's height */
+      .seqres__ref { width: 17px; height: auto; vertical-align: -3px; margin-left: 1px; }
       /* the grave crossed out in red: "no dead animals" (see below) */
       .seqres__nograve { position: relative; display: block; }
       .seqres__hidedead input { display: none; }
@@ -730,15 +735,32 @@
       .genes__table tr.is-neutral input[data-base], .genes__table tr.is-neutral select[data-effect] { opacity: 0.35; }
       .genes__table select[data-effect] { font-weight: bold; color: #75725d; padding: 1px 0; }
       .genes__table select[data-effect]:disabled { color: #cfcec9; }
+      /* B.Sc.: a position's known function, locked: plain text, not greyed out (the clay design has its own rule) */
+      .genes__table select[data-affects]:disabled, .seqres__field select[data-affects]:disabled { opacity: 1; color: #423d3a; -webkit-text-fill-color: #423d3a; appearance: none; -webkit-appearance: none; border-bottom-color: transparent; cursor: default; }
       .genes__table input[data-base] { font-size: 11px; padding: 1px 2px; }
       .genes__table tr.is-neutral select { color: #a6a59d; }
       .tutorial { position: relative; pointer-events: none; }
+      /* the tutorial's spotlight on what to use: the rest of the screen dimmed, a thick bright frame (a thin white edge
+         inside, for dark buttons) pulsing orange ↔ yellow with a glow, and a ring that keeps spreading out of it and
+         fading, so it is seen even on a busy, light window */
       .tutorial__spot {
-        position: absolute; display: none; border: 3px solid #bd7443; border-radius: 8px; box-sizing: border-box;
-        box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.28), 0 0 14px 4px rgba(255, 179, 0, 0.9);
-        animation: tutorial-pulse 1.1s ease-in-out infinite; transition: left 0.15s, top 0.15s, width 0.15s, height 0.15s;
+        position: absolute; display: none; border: 4px solid #ff8a00; border-radius: 9px; box-sizing: border-box;
+        box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.36), inset 0 0 0 2px rgba(255, 255, 255, 0.85), 0 0 16px 5px rgba(255, 150, 0, 0.95);
+        animation: tutorial-pulse 0.9s ease-in-out infinite; transition: left 0.15s, top 0.15s, width 0.15s, height 0.15s;
       }
-      @keyframes tutorial-pulse { 50% { border-color: #e1bfa8; box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.28), 0 0 22px 8px rgba(255, 179, 0, 0.6); } }
+      @keyframes tutorial-pulse {
+        50% { border-color: #ffd23f; box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.36), inset 0 0 0 2px rgba(255, 255, 255, 0.85), 0 0 30px 12px rgba(255, 190, 0, 0.85); }
+      }
+      .tutorial__spot::after {
+        content: ''; position: absolute; inset: -4px; border: 4px solid #ff8a00; border-radius: 12px; pointer-events: none;
+        animation: tutorial-ping 1.3s ease-out infinite;
+      }
+      @keyframes tutorial-ping { 0% { inset: -4px; opacity: 0.95; } 100% { inset: -26px; opacity: 0; border-radius: 22px; } }
+      /* for players who turn motion off: the same strong frame, standing still */
+      @media (prefers-reduced-motion: reduce) {
+        .tutorial__spot { animation: none; }
+        .tutorial__spot::after { display: none; }
+      }
       .tutorial__card {
         position: absolute; width: 360px; box-sizing: border-box; padding: 12px 16px 14px; pointer-events: auto;
         background: #faf6ed; border: 3px solid #cc4a33; border-radius: 18px; box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
@@ -950,6 +972,8 @@
       .tut-base { font-family: Consolas, "DejaVu Sans Mono", monospace; font-weight: bold; font-size: 15px; padding: 0 2px; }
       .tutorial__text .base { font-family: Consolas, "DejaVu Sans Mono", monospace; }
       .tutorial__text p { margin: 6px 0; }
+      /* a footnote at the bottom of a tutorial card (e.g. "15*" on Genome organization) */
+      .tutorial__text .tut-footnote { font-size: 12.5px; line-height: 1.35; color: #6c6358; margin: 10px 0 0; }
       .news__progress { height: 10px; border-radius: 5px; background: #e6dfd2; overflow: hidden; margin: 6px 0 8px; }
       .news__progress span { display: block; height: 100%; background: #97ae70; }
       /* --- The Super-Cow Championship (src/ui/Showdown.ts): a sheet in the newspaper's style over the dimmed farm --- */
@@ -1057,6 +1081,11 @@
       .news__section.is-alarm { background: #f6d6ca; margin: 0 -10px; padding: 8px 10px 10px; border-radius: 6px; }
       .news__quiet { color: #7a705c; }
       .news__notes, .news__log { margin: 6px 0 0; padding-left: 18px; }
+      /* the first issue (a new game's): a little tighter, so the goal, the ways to lose and the level fit on one page */
+      .news__section.news__welcome { padding: 4px 0 6px; }
+      .news__section.news__welcome h3 { margin: 2px 0 4px; }
+      .news__section.news__welcome p { margin: 2px 0 4px; }
+      .news__welcome .news__notes { margin-top: 2px; }
       .news__log li span { color: #8a7f68; font-size: 12px; margin-right: 4px; }
       .news__earned { margin-top: 6px; font-weight: bold; color: #4f4845; }
       .news__earned.is-negative { color: #b7432e; }
@@ -1162,11 +1191,17 @@
       .news__finalrow label { font-family: Georgia, 'Times New Roman', serif; }
     
       /* the DNA lab's sort bar: wraps onto a second line when the fonts are wider (e.g. macOS) instead of running off */
-      /* everything on one line: sorting, columns, genotype, who to show, hide the dead (a grave icon) */
-      .seqres__sortbar { flex-wrap: nowrap !important; white-space: nowrap !important; gap: 4px; }
-      .seqres__sortbar button { padding: 0 7px !important; }
+      /* everything on one line: sorting, columns, genotype, who to show, hide the dead (a grave icon) and, on the M.Sc.
+         level, the institute's animals (its building, right next to the grave); spaced tightly enough that the close
+         button stays in the window with both icons, wider fonts (macOS) included */
+      .seqres__header { gap: 8px; }
+      .seqres__header .seqres__close { margin-right: -8px; }
+      .seqres__sortbar { flex-wrap: nowrap !important; white-space: nowrap !important; gap: 3px; }
+      .seqres__sortbar button { padding: 0 6px !important; }
       .seqres__show { flex-wrap: nowrap; }
-      .seqres__hidedead { white-space: nowrap; margin-left: 8px !important; }
+      .seqres__show button:first-of-type { margin-left: 2px; }
+      .seqres__hidedead { white-space: nowrap; margin-left: 6px !important; }
+      .seqres__hidedead.seqres__hideref { margin-left: 3px !important; }
       .seqres__card { max-width: calc(100% - 20px); }
     
       /* Punnett square: the mother's side reads vertically, bottom to top */
@@ -1252,7 +1287,7 @@
       .seqres__menu { position: relative; }
       .seqres__cols { margin-left: 6px; }
       /* the menus' buttons: chips, as everywhere in this bar */
-      .seqres__menu summary { list-style: none; cursor: pointer; font: bold 13px Georgia, 'Times New Roman', serif; color: #3a2a22; background: #e8dcc6; border: 1px solid #cdbb9c; border-radius: 12px; height: 24px; line-height: 22px; padding: 0 9px; box-sizing: border-box; }
+      .seqres__menu summary { list-style: none; cursor: pointer; font: bold 13px Georgia, 'Times New Roman', serif; color: #3a2a22; background: #e8dcc6; border: 1px solid #cdbb9c; border-radius: 12px; height: 24px; line-height: 22px; padding: 0 8px; box-sizing: border-box; }
       .seqres__menu summary:hover { background: #f1e6d2; }
       .seqres__menu[open] summary, .seqres__sortmenu summary { background: #5b3a28; color: #f9dfbc; border-color: #4a2c1a; }
       .seqres__sortmenu summary:hover { background: #6d4732; }
@@ -1496,6 +1531,10 @@
       body:not(.design-painted) .genes__table select { font-size: 15px; padding: 1px 16px 1px 5px; background-position: right 4px center; }
       body:not(.design-painted) .genes__table select[data-effect], body:not(.design-painted) .seqres__allele select { color: #6a5a3a; font-weight: normal; }
       body:not(.design-painted) .genes__table select:disabled, body:not(.design-painted) .seqres__allele select:disabled { opacity: 0.4; cursor: default; background-image: none; background-color: transparent; border-style: dashed; box-shadow: none; }
+      /* B.Sc.: what a position affects is known and locked: written in plainly (no arrow, no box), not greyed out like an empty choice */
+      body:not(.design-painted) .genes__table select[data-affects]:disabled, body:not(.design-painted) .seqres__field select[data-affects]:disabled {
+        opacity: 1; color: #4a3a2e; -webkit-text-fill-color: #4a3a2e; padding-right: 2px; border-color: transparent; border-style: solid; background-image: none; background-color: transparent; box-shadow: none; cursor: default;
+      }
       body:not(.design-painted) .publish__locus, body:not(.design-painted) .seqres__field select { font-size: 15px; }
       /* the paper picker: its arrow on the middle of the words (the handwriting sits a little low in its box) */
       body:not(.design-painted) .publish__locus { background-position: right 6px top calc(50% + 2px); line-height: 1.2; padding-top: 3px; padding-bottom: 2px; }

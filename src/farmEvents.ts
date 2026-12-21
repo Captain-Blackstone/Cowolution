@@ -5,7 +5,7 @@ import type { GeneticArchitecture } from './genetics/architecture';
 import { breed } from './genetics/inheritance';
 import { Rng } from './genetics/rng';
 import type { CoatColor } from './genetics/traits';
-import type { Animal } from './objects/Animal';
+import type { Animal, Sex } from './objects/Animal';
 import { contenderOf, FINAL_FEE, FINAL_FEE_RISE, goldStandard, judge, type Contender, type FinalResult } from './finale';
 import { affectsLabel } from './guesses';
 import { fatText, marketRules, THIN_MILK_PRICE } from './products';
@@ -218,6 +218,46 @@ const SCIENCE_TOPIC_RU: Record<string, string> = {
 const BEST_CARTON_PRICE = MILK_BASE_PRICE * 1.6;
 /** All eight coats. */
 const ALL_COATS: readonly CoatColor[] = ['black', 'brown', 'red', 'white', 'black-white', 'brown-white', 'red-white', 'white-black'];
+/**
+ * The heavy-animal contest comes in one of four guises, picked when it is announced: two for cows ("Здорова Корова",
+ * "Сто Пудов") and two for bulls ("Здоров как Бык", "Сто Пудов"). The last one is the contest as it was before (any
+ * animal), kept for events saved then.
+ */
+const CHONK: readonly { readonly sex: Sex | null; readonly title: string; readonly name: string; readonly quip: string }[] = [
+  {
+    sex: 'female',
+    title: L('The Hefty Heifer Show', 'Конкурс «Здорова Корова»'),
+    name: L('the <b>Hefty Heifer Show</b>', 'конкурс <b>«Здорова Корова»</b>'),
+    quip: L('"Lovely," says the judge, "but not hefty enough."', '«Хороша, — говорит судья, — но не *здорова*».'),
+  },
+  {
+    sex: 'male',
+    title: L('The Strong as an Ox Contest', 'Конкурс «Здоров как Бык»'),
+    name: L('the <b>Strong as an Ox Contest</b>', 'конкурс <b>«Здоров как Бык»</b>'),
+    quip: L('"Sturdy," says the judge, "but not quite strong as an ox."', '«Крепок, — говорит судья, — но пока не здоров как бык».'),
+  },
+  {
+    sex: 'female',
+    title: L('The Grand Chonk Championship', 'Конкурс «Сто Пудов»'),
+    name: L('the <b>Grand Chonk Championship</b>', 'конкурс <b>«Сто Пудов»</b>'),
+    quip: L('"Respectable," says the judge, "but not chonky."', '«Солидно, — говорит судья, — но не сто пудов».'),
+  },
+  {
+    sex: 'male',
+    title: L('The Grand Chonk Championship', 'Конкурс «Сто Пудов»'),
+    name: L('the <b>Grand Chonk Championship</b>', 'конкурс <b>«Сто Пудов»</b>'),
+    quip: L('"Respectable," says the judge, "but not chonky."', '«Солидно, — говорит судья, — но не сто пудов».'),
+  },
+  {
+    sex: null,
+    title: L('The Grand Chonk Championship', 'Большой чемпионат упитанности'),
+    name: L('the <b>Grand Chonk Championship</b>', 'чемпионат <b>«Сто Пудов»</b>'),
+    quip: L('"Respectable," says the judge, "but not chonky."', '«Солидно, — говорит судья, — но не сто пудов».'),
+  },
+];
+/** The old, any-animal heavy contest (events saved before there were four). */
+const CHONK_ANY = CHONK.length - 1;
+
 /** What the science fair can ask about: every kind of position (see guesses.AFFECTS_OPTIONS). */
 const SCIENCE_TOPICS = ['coatColor', 'coatSpotting', 'coatWhite', 'milkInterval', 'milkQuality', 'bodySize', 'meatQuality', 'calfSurvival'];
 
@@ -681,46 +721,66 @@ export class FarmEvents {
       }
 
       case 'chonk': {
-        const best = v('best', () => (adults.length ? Math.max(...adults.map((a) => a.phenotype.bodySize)) : null));
+        // one of the four contests for the heaviest cow or bull (an event saved before there were four is the old one,
+        // for any animal)
+        const variant = v('variant', () => (saved ? CHONK_ANY : Math.floor(this.rng.next() * CHONK_ANY)))!;
+        const c = CHONK[variant] ?? CHONK[CHONK_ANY];
+        const fits = (a: Animal) => a.isAdult && (c.sex === null || a.sex === c.sex);
+        const best = v('best', () => {
+          const candidates = adults.filter(fits);
+          return candidates.length ? Math.max(...candidates.map((a) => a.phenotype.bodySize)) : null;
+        });
         if (best === null) return null;
         const target = Math.min(1.22, Math.round(Math.max(1.0, best * 1.07) * 100) / 100);
+        const pctTarget = Math.round(target * 100);
         const prize = scale(500, 100);
+        const cow = c.sex === 'female';
+        const bull = c.sex === 'male';
         return {
           ...base,
           kind,
-          title: L('The Grand Chonk Championship', 'Большой чемпионат упитанности'),
+          title: c.title,
           trait: L('Body size', 'Вес тела'),
-          headline: L('TOWN SEEKS AN ABSOLUTE UNIT', 'ГОРОД ИЩЕТ НАСТОЯЩУЮ ГРОМАДИНУ'),
+          headline: cow
+            ? L('TOWN SEEKS THE HEFTIEST COW', 'ГОРОД ИЩЕТ САМУЮ ДОРОДНУЮ КОРОВУ')
+            : bull
+              ? L('TOWN SEEKS THE MIGHTIEST BULL', 'ГОРОД ИЩЕТ САМОГО МОГУЧЕГО БЫКА')
+              : L('TOWN SEEKS AN ABSOLUTE UNIT', 'ГОРОД ИЩЕТ НАСТОЯЩУЮ ГРОМАДИНУ'),
           story: L(
-            'The county scales have been polished and reinforced (twice). The <b>Grand Chonk Championship</b> celebrates ' +
-              'the roundest, mightiest, most magnificent animal in the land.',
-            'Уездные весы отполировали и укрепили. В городе проходит чемпионат <b>«Сто Пудов»</b>.',
+            `The county scales have been polished and reinforced (twice). ${c.name.charAt(0).toUpperCase() + c.name.slice(1)} ` +
+              `celebrates the roundest, mightiest, most magnificent ${cow ? 'cow' : bull ? 'bull' : 'animal'} in the land.`,
+            `Уездные весы отполировали и укрепили. В городе проходит ${c.name}` +
+              (cow ? ': ищут самую тяжёлую корову.' : bull ? ': ищут самого тяжёлого быка.' : '.'),
           ),
-          goal: L(
-            `Show an animal of at least <b>${Math.round(target * 100)}%</b> of average size for its kind.`,
-            `Покажите животное весом тела не меньше <b>${Math.round(target * 100)}%</b> от среднего для коров (или быков).`,
-          ),
+          goal: cow
+            ? L(`Show a cow of at least <b>${pctTarget}%</b> of average size for cows.`, `Покажите корову весом тела не меньше <b>${pctTarget}%</b> от среднего для коров.`)
+            : bull
+              ? L(`Show a bull of at least <b>${pctTarget}%</b> of average size for bulls.`, `Покажите быка весом тела не меньше <b>${pctTarget}%</b> от среднего для быков.`)
+              : L(
+                  `Show an animal of at least <b>${pctTarget}%</b> of average size for its kind.`,
+                  `Покажите животное весом тела не меньше <b>${pctTarget}%</b> от среднего для коров (или быков).`,
+                ),
           reward: L(`${prize} coins · entry fee 15 coins per try`, `${coinsRu(prize)} · взнос 15 монет за попытку`),
           endDay: until(EVENT_DAYS),
           prize,
           contest: {
             pick: 1,
             fee: 15,
-            what: L('an animal', 'животное'),
-            eligible: (a) => a.isAdult,
+            what: cow ? L('a cow', 'корову') : bull ? L('a bull', 'быка') : L('an animal', 'животное'),
+            eligible: fits,
             judge: ([a]) => {
               const pct = Math.round(a.phenotype.bodySize * 100);
               return a.phenotype.bodySize >= target
-                ? { won: true, lines: [L(`${a.label} weighs in at ${pct}%. The scales creak. CHAMPION!`, `${a.label} тянет на ${pct}%. Весы жалобно скрипят. ЧЕМПИОН!`)] }
-                : {
-                    won: false,
+                ? {
+                    won: true,
                     lines: [
                       L(
-                        `${a.label}: ${pct}%. "Respectable," says the judge, "but not chonky." Needs ${Math.round(target * 100)}%.`,
-                        `${a.label}: ${pct}%. «Солидно, — говорит судья, — но не сто пудов». Нужно ${Math.round(target * 100)}%.`,
+                        `${a.label} weighs in at ${pct}%. The scales creak. CHAMPION!`,
+                        `${a.label} тянет на ${pct}%. Весы жалобно скрипят. ${a.sex === 'female' ? 'ЧЕМПИОНКА' : 'ЧЕМПИОН'}!`,
                       ),
                     ],
-                  };
+                  }
+                : { won: false, lines: [L(`${a.label}: ${pct}%. ${c.quip} Needs ${pctTarget}%.`, `${a.label}: ${pct}%. ${c.quip} Нужно ${pctTarget}%.`)] };
             },
           },
         };

@@ -1,7 +1,7 @@
 import { L } from '../lang';
 import { BASES, type Base } from '../genetics/genome';
 import { AFFECTS_OPTIONS, applyChange, cloneGuess, type GeneGuesses, type GuessChange, type LocusGuess } from '../guesses';
-import { fillEffectSelect } from './guessWidgets';
+import { fillEffectSelect, lockIfKnown } from './guessWidgets';
 
 /**
  * Unsaved edits to the gene guesses, per position, shared by every position editor (the DNA lab's and the
@@ -33,7 +33,8 @@ export class GuessDrafts {
       draft = cloneGuess(this.guesses.get(locus));
       this.drafts.set(locus, draft);
     }
-    applyChange(draft, change);
+    // what a position affects can't change where it is known (the B.Sc. level)
+    applyChange(draft, this.guesses.known(locus) === null ? change : { ...change, affects: undefined });
     this.emit(locus);
   }
 
@@ -53,7 +54,10 @@ export class GuessDrafts {
   /** Brings back the unsaved drafts of a saved game. */
   import(drafts: readonly [number, LocusGuess][]): void {
     for (const [locus, g] of drafts) {
-      this.drafts.set(locus, cloneGuess(g));
+      const draft = cloneGuess(g);
+      const known = this.guesses.known(locus);
+      if (known !== null) applyChange(draft, { affects: known });
+      this.drafts.set(locus, draft);
       this.emit(locus);
     }
   }
@@ -157,6 +161,7 @@ export class PositionEditor {
       if (el !== document.activeElement && el.value !== value) el.value = value;
     };
     set(this.affects, g.affects);
+    lockIfKnown(this.affects, this.drafts.guesses.known(this.current) !== null);
     for (const b of BASES) {
       fillEffectSelect(this.effectSelects[b], g.affects, g.effects[b]);
       this.alleleRows[b].classList.toggle('is-in-cell', this.highlighted.includes(b));

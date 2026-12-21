@@ -225,34 +225,7 @@ export class AnimalPopup {
 
   /** The Records section: one line per kind of record, hidden when there are none. */
   private showRecords(a: Animal): void {
-    const lines = this.actions.records(a);
-    this.records.replaceChildren();
-    if (lines.length) {
-      const head = document.createElement('div');
-      head.className = 'animal-card__records-head';
-      head.textContent = L('Records', 'Записи');
-      this.records.appendChild(head);
-    }
-    for (const line of lines) {
-      const row = document.createElement('div');
-      const label = document.createElement('b');
-      label.textContent = `${line.label}: `;
-      row.append(label);
-      if (line.items) {
-        row.classList.add('animal-card__iconrow');
-        for (const it of line.items) {
-          const item = document.createElement('span');
-          item.className = 'animal-card__item';
-          item.title = it.title;
-          const img = document.createElement('img');
-          img.src = this.iconUrl(it.icon);
-          img.alt = '';
-          item.append(img, it.text);
-          row.appendChild(item);
-        }
-      } else row.append(line.text);
-      this.records.appendChild(row);
-    }
+    fillRecords(this.records, this.actions.records(a), (key) => this.iconUrl(key));
   }
 
   private readonly iconUrls = new Map<string, string>();
@@ -292,7 +265,8 @@ export class AnimalPopup {
   }
 }
 
-function describeStatus(a: Animal): string {
+/** The card's status line for an animal on the farm: fed or hungry, a growing calf, pregnant, its age. */
+export function describeStatus(a: Animal): string {
   const parts: string[] = [];
   const she = a.sex === 'female';
   parts.push(
@@ -311,4 +285,52 @@ function describeStatus(a: Animal): string {
     ),
   );
   return parts.join(' · ');
+}
+
+/**
+ * Fills a card's Records section (the field's animal card, the DNA lab's hover card): a heading, then one line per kind
+ * of record, as text or as icons with values. Nothing (no heading) when there are no records.
+ */
+export function fillRecords(container: HTMLElement, lines: readonly AnimalRecord[], iconUrl: (key: string) => string): void {
+  container.replaceChildren();
+  if (lines.length) {
+    const head = document.createElement('div');
+    head.className = 'animal-card__records-head';
+    head.textContent = L('Records', 'Записи');
+    container.appendChild(head);
+  }
+  for (const line of lines) {
+    const row = document.createElement('div');
+    const label = document.createElement('b');
+    label.textContent = `${line.label}: `;
+    row.append(label);
+    if (line.items) {
+      row.classList.add('animal-card__iconrow');
+      for (const it of line.items) {
+        const item = document.createElement('span');
+        item.className = 'animal-card__item';
+        item.title = it.title;
+        const img = document.createElement('img');
+        img.src = iconUrl(it.icon);
+        img.alt = '';
+        item.append(img, it.text);
+        row.appendChild(item);
+      }
+    } else row.append(line.text);
+    container.appendChild(row);
+  }
+}
+
+/** A records icon's picture (the clay version of the texture when there is one), made once per key. */
+export function recordIconUrls(scene: Phaser.Scene): (key: string) => string {
+  const cache = new Map<string, string>();
+  return (key) => {
+    const k = scene.textures.exists(`clay-${key}`) ? `clay-${key}` : key;
+    let u = cache.get(k);
+    if (!u) {
+      u = textureDataUrl(scene, k);
+      cache.set(k, u);
+    }
+    return u;
+  };
 }

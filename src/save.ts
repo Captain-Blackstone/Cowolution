@@ -16,7 +16,8 @@ import type { AnimalOffer } from './ui/AnimalsTab';
 import type { SequenceRecord } from './ui/SequencingRecords';
 import type { StillbornGuess } from './ui/StillbornTab';
 import type { RoosterState } from './objects/Rooster';
-import type { Difficulty } from './difficulty';
+import type { SavedLevel } from './difficulty';
+import type { ReferenceAnimal } from './referenceHerd';
 import type { SavedGrave } from './objects/Graves';
 
 /** Bump when the format changes in a way older saves can't be read. */
@@ -96,8 +97,10 @@ export interface SaveData {
   readonly events: SavedFarmEvents;
   /** The rooster on the lab's roof: when he wakes up and how many tips he has told (missing in older saves). */
   readonly rooster?: RoosterState;
-  /** How hard the farm is (milk and meat prices); missing in older saves, which are hard. */
-  readonly difficulty?: Difficulty;
+  /** The level (B.Sc., M.Sc., Ph.D.; or an older version's easy, normal or hard); missing in older saves (Ph.D.). */
+  readonly difficulty?: SavedLevel;
+  /** The M.Sc. level's records of the university's top animals (missing: none). */
+  readonly references?: readonly ReferenceAnimal[];
   readonly calendar: { paidMonth: number; hayPrice: number; rentPaidMonth: number; rentOverdue: { amount: number; deadline: number } | null };
 }
 
