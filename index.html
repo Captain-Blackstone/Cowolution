@@ -309,11 +309,30 @@
       .seqres__nograve::after { transform: rotate(-35deg); }
       .seqres__hidedead input:checked + .seqres__nograve::before, .seqres__hidedead input:checked + .seqres__nograve::after { display: block; }
       .seqres__hidedead:hover .seqres__nograve { filter: brightness(1.12); }
+      /* the allele-pictures switch (shown once a paper proves a position): letters A T / G C, or an up and a down arrow */
+      .seqres__signtoggle { display: flex; justify-content: center; margin-bottom: 3px; cursor: pointer; }
+      .seqres__signtoggle input { display: none; }
+      .seqres__symicon { width: 24px; height: 22px; display: block; }
+      .seqres__symicon text { font: bold 12px Consolas, "DejaVu Sans Mono", monospace; text-anchor: middle; }
+      .seqres__signtoggle .is-signs, .seqres__signtoggle input:checked ~ .is-letters { display: none; }
+      .seqres__signtoggle input:checked ~ .is-signs { display: block; }
+      .seqres__signtoggle:hover .seqres__symicon { filter: brightness(1.15); }
       .seqres__sorthint { font-weight: normal; font-size: 12px; color: #a6a59d; margin-left: 6px; }
       .seqres__num { font-weight: bold; font-size: 14px; }
       .seqres__tag { font-size: 10px; color: #a6a59d; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .seqres__table th[data-affects]:not([data-affects="unknown"]):not([data-affects="none"]) .seqres__tag { color: #71864e; font-weight: bold; }
       .seqres__table th[data-affects="none"] { color: #bebdb7; }
+      /* a position proven by a paper: its trait's icon instead of its name */
+      .seqres__tag img { height: 17px; width: auto; display: inline-block; vertical-align: middle; margin-top: 1px; }
+      /* the bases at a proven position as what they do: arrows (up, down), 0, cows, the skull */
+      .seqres__table td.is-signs > .sign { display: flex; align-items: center; justify-content: center; height: 17px; line-height: 1; }
+      .seqres__table .sign svg { width: 12px; height: 14px; display: block; }
+      .seqres__table .sign--up svg { fill: #4f7d2c; }
+      .seqres__table .sign--down svg { fill: #a3402f; }
+      .seqres__table .sign--zero { color: #a6a59d; font-size: 14px; }
+      .seqres__table .sign__cow { height: 16px; width: auto; display: block; }
+      .seqres__table .sign__cow.is-clear { opacity: 0.25; filter: grayscale(1); }
+      .seqres__table .sign__skull { height: 15px; width: auto; display: block; }
       .seqres__table td { cursor: pointer; font-family: Consolas, "DejaVu Sans Mono", monospace; font-weight: bold; }
       /* The two chromosomes' bases stacked: chromosome 1 on top, chromosome 2 below. */
       .seqres__table td[data-locus] > span { display: block; line-height: 1.15; }

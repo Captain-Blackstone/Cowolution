@@ -41,20 +41,24 @@ export class HelpPictures {
     return `<img class="hp-icon" src="${this.url(this.pick(key))}" style="width:${width}px" alt="" />`;
   }
 
-  /** The picture for a key: its clay version when there is one ('clay-cat-fat' for 'cat-fat'…), else the key itself;
-   *  'cat-meat' (the meat quality category) is the meat icon in the painted design. */
   private pick(key: string): string {
-    const tex = this.scene.textures;
-    if (tex.exists(`clay-${key}`)) return `clay-${key}`;
-    if ((key === 'cat-meat' || key.startsWith('marbling-')) && !tex.exists(key)) return 'meat';
-    if (key === 'judge-granny' && !tex.exists(key)) return 'judge-painter'; // no painted Granny Smith yet
-    return key;
+    return iconKey(this.scene, key);
   }
 
   /** A picture with a caption under it. */
   figure(picture: string, caption: string): string {
     return `<figure class="hp-fig">${picture}<figcaption>${caption}</figcaption></figure>`;
   }
+}
+
+/** The picture for an icon key: its clay version when there is one ('clay-cat-fat' for 'cat-fat'…), else the key
+ *  itself; 'cat-meat' (the meat quality category) is the meat icon in the painted design. */
+export function iconKey(scene: Phaser.Scene, key: string): string {
+  const tex = scene.textures;
+  if (tex.exists(`clay-${key}`)) return `clay-${key}`;
+  if ((key === 'cat-meat' || key.startsWith('marbling-')) && !tex.exists(key)) return 'meat';
+  if (key === 'judge-granny' && !tex.exists(key)) return 'judge-painter'; // no painted Granny Smith yet
+  return key;
 }
 
 /** Allele chips: a small colored pill naming what an allele does. */

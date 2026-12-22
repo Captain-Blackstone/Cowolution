@@ -422,7 +422,7 @@ export class Notebook {
     }).join('');
     this.workers.innerHTML = `
       <p class="workers__intro">${L('Milk I collected, cow by cow (fat content per carton) — only cartons I picked up myself. Click a heading to sort.', 'Молоко, которое я собрала, по коровам (жирность в упаковке) — только упаковки, что я подобрала сама. Нажмите на заголовок для сортировки.')}
-        <label class="workers__hidedead"><input type="checkbox" data-hide-dead ${this.workerHideDead ? 'checked' : ''} /> ${L('Hide dead', 'Скрыть павших')}</label></p>
+        <label class="workers__hidedead"><input type="checkbox" data-hide-dead ${this.workerHideDead ? 'checked' : ''} /> ${L('Hide dead', 'Скрыть мёртвых')}</label></p>
       <table class="workers__table">
         <thead><tr>${head}</tr></thead>
         <tbody>${sorted
@@ -432,7 +432,7 @@ export class Notebook {
           )
           .join('')}</tbody>
       </table>
-      ${sorted.length === 0 ? `<p class="notebook__empty">${L('All the cows in these records are dead. Untick <i>Hide dead</i> to see them.', 'Все коровы из этих записей уже пали. Снимите галочку <i>Скрыть павших</i>, чтобы их увидеть.')}</p>` : ''}`;
+      ${sorted.length === 0 ? `<p class="notebook__empty">${L('All the cows in these records are dead. Untick <i>Hide dead</i> to see them.', 'Все коровы из этих записей уже мертвы. Снимите галочку <i>Скрыть мёртвых</i>, чтобы их увидеть.')}</p>` : ''}`;
   }
 
   private scrollHistoryToEnd(): void {

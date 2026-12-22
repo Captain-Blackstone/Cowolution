@@ -5,6 +5,7 @@ import type { Animal } from '../objects/Animal';
 import { isTextEntry, keepKeyInWindow } from './keys';
 import { L, plural } from '../lang';
 import { textureDataUrl } from '../textures';
+import { iconKey } from './helpPictures';
 
 /** The card is as wide as its contents (the buttons, the records), up to this. */
 const CARD_MAX_W = 330;
@@ -325,7 +326,7 @@ export function fillRecords(container: HTMLElement, lines: readonly AnimalRecord
 export function recordIconUrls(scene: Phaser.Scene): (key: string) => string {
   const cache = new Map<string, string>();
   return (key) => {
-    const k = scene.textures.exists(`clay-${key}`) ? `clay-${key}` : key;
+    const k = iconKey(scene, key);
     let u = cache.get(k);
     if (!u) {
       u = textureDataUrl(scene, k);

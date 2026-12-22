@@ -1,5 +1,5 @@
-import type { GeneticArchitecture, LocusRole } from './genetics/architecture';
-import { BASES } from './genetics/genome';
+import type { GeneticArchitecture, LocusRole, LocusSpec } from './genetics/architecture';
+import { BASES, type Base } from './genetics/genome';
 import { effectOptions, type LocusGuess } from './guesses';
 import { L, RU } from './lang';
 
@@ -67,14 +67,66 @@ export function guessIsCorrect(arch: GeneticArchitecture, guess: Readonly<LocusG
     return locus.role === mendel.role && BASES.every((b) => guess.effects[b] === mendel.names[locus.alleles![b]]);
   }
   if (locus.role !== 'additive' || locus.trait !== guess.affects) return false;
-  const effects = BASES.map((b) => locus.effects[b]);
-  const mean = effects.reduce((a, x) => a + x, 0) / effects.length;
-  const spread = Math.max(...effects) - Math.min(...effects);
+  const way = directions(locus);
   return BASES.every((b) => {
     const mark = guess.effects[b];
     if (mark === '') return false;
-    const dev = locus.effects[b] - mean;
-    if (Math.abs(dev) <= NEUTRAL_SHARE * spread) return true;
-    return Math.sign(Number(mark)) === Math.sign(dev);
+    return way[b] === 0 || Math.sign(Number(mark)) === way[b];
   });
+}
+
+/**
+ * At an additive locus, whether each base raises (1) or lowers (−1) the trait against the average of the four
+ * bases; 0 for a base about average (see NEUTRAL_SHARE).
+ */
+function directions(locus: LocusSpec): Record<Base, -1 | 0 | 1> {
+  const effects = BASES.map((b) => locus.effects[b]);
+  const mean = effects.reduce((a, x) => a + x, 0) / effects.length;
+  const spread = Math.max(...effects) - Math.min(...effects);
+  return Object.fromEntries(
+    BASES.map((b) => {
+      const dev = locus.effects[b] - mean;
+      return [b, Math.abs(dev) <= NEUTRAL_SHARE * spread ? 0 : dev > 0 ? 1 : -1];
+    }),
+  ) as Record<Base, -1 | 0 | 1>;
+}
+
+/**
+ * What a base does at a position, as the DNA lab draws it for a position proven by a paper: raises, lowers or
+ * about no effect (additive traits); the coat it gives (black, brown, red; solid or patches; white); lethal; or
+ * nothing to see ('none': not white, not lethal, or a position that does nothing).
+ */
+export type AlleleSign = 'up' | 'down' | 'zero' | 'black' | 'brown' | 'red' | 'solid' | 'patches' | 'white' | 'lethal' | 'none';
+
+/** A position proven by an accepted paper: what it affects (an `affects` value) and what each base does there. */
+export interface ProvenGene {
+  readonly affects: string;
+  readonly signs: Readonly<Record<Base, AlleleSign>>;
+}
+
+/** The allele names in the guesses (see MENDELIAN) as signs. */
+const SIGN_OF: Record<string, AlleleSign> = {
+  black: 'black',
+  brown: 'brown',
+  red: 'red',
+  solid: 'solid',
+  patches: 'patches',
+  white: 'white',
+  colored: 'none',
+  lethal: 'lethal',
+  normal: 'none',
+};
+
+/** What a position really does (an accepted paper says just this; additive bases judged as the referees do). */
+export function provenGene(arch: GeneticArchitecture, i: number): ProvenGene {
+  const locus = arch.loci[i];
+  const affects = trueAffects(arch, i);
+  const mendel = MENDELIAN[affects];
+  const way = locus.role === 'additive' ? directions(locus) : null;
+  const sign = (b: Base): AlleleSign => {
+    if (mendel) return SIGN_OF[mendel.names[locus.alleles![b]]];
+    if (way) return way[b] > 0 ? 'up' : way[b] < 0 ? 'down' : 'zero';
+    return 'none';
+  };
+  return { affects, signs: Object.fromEntries(BASES.map((b) => [b, sign(b)])) as Record<Base, AlleleSign> };
 }

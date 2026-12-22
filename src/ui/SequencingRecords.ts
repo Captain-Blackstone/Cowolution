@@ -11,6 +11,7 @@ import { drawnSize, type Sex } from '../objects/Animal';
 import { isTextEntry, keepKeyInWindow } from './keys';
 import { artFileUrl } from '../art';
 import { fillRecords, recordIconUrls, type AnimalRecord } from './AnimalPopup';
+import type { AlleleSign, ProvenGene } from '../publishing';
 
 /** What the sequencer has read of one animal's genotype, merged over all its runs. */
 export interface SequenceRecord {
@@ -60,6 +61,42 @@ const SORT_TIPS: Partial<Record<SortKey, string>> = {
   manual: L('Your own order: drag a row by its ⠿ grip to move it', 'Ваш порядок: перетащите строку за ⠿, чтобы её сдвинуть'),
 };
 
+/**
+ * A position proven by a paper shows its trait's icon under its number: the Super-Cow categories' icons, the skull
+ * for calf survival and, for the coat genes (they have no icon), a cow showing what the gene does.
+ */
+const TRAIT_ICONS: Record<string, string> = {
+  milkInterval: 'cat-milkrate',
+  milkQuality: 'cat-fat',
+  bodySize: 'cat-size',
+  meatQuality: 'cat-meat',
+  calfSurvival: 'cat-lethal',
+};
+const TRAIT_COATS: Record<string, CoatColor> = { coatColor: 'red', coatSpotting: 'black-white', coatWhite: 'white' };
+
+/** The cow drawn for a base that gives a coat (solid: a black cow without patches, beside the patched black-and-white one). */
+const SIGN_COATS: Partial<Record<AlleleSign, CoatColor>> = {
+  black: 'black',
+  brown: 'brown',
+  red: 'red',
+  solid: 'black',
+  patches: 'black-white',
+  white: 'white',
+};
+
+/** Arrows for a base that raises or lowers an additive trait. */
+const ARROW_UP = '<svg viewBox="0 0 12 14" aria-hidden="true"><path d="M6 .8 11.4 7H8.2v6.2H3.8V7H.6z"/></svg>';
+const ARROW_DOWN = '<svg viewBox="0 0 12 14" aria-hidden="true"><path d="M6 13.2 11.4 7H8.2V.8H3.8V7H.6z"/></svg>';
+
+/** The allele-pictures switch: the bases as letters (A T / G C) or as what they do (an up and a down arrow). */
+const LETTERS_ICON =
+  '<svg class="seqres__symicon is-letters" viewBox="0 0 26 24" aria-hidden="true">' +
+  '<text x="7" y="10.5" fill="#4d6e2c">A</text><text x="19" y="10.5" fill="#93392b">T</text>' +
+  '<text x="7" y="22" fill="#a0711b">G</text><text x="19" y="22" fill="#2f5583">C</text></svg>';
+const SIGNS_ICON =
+  '<svg class="seqres__symicon is-signs" viewBox="0 0 26 24" aria-hidden="true">' +
+  '<path fill="#4f7d2c" d="M7 2 13 9.5H9.4V21H4.6V9.5H1z"/><path fill="#a3402f" d="M19 22 25 14.5H21.4V3H16.6V14.5H13z"/></svg>';
+
 /** Main (body) coat colors in sorting order; white — incl. white with black patches — last. */
 const COLOR_ORDER = ['black', 'brown', 'red', 'white'];
 const isPatched = coatIsPatched;
@@ -98,6 +135,8 @@ export interface SequencingRecordsOptions {
   };
   /** A living calf's growth, 0…1; null for a grown-up animal or one no longer on the farm. */
   growth(animalId: number): number | null;
+  /** Positions proven by an accepted paper: what each affects and what each base does there. */
+  proven(): ReadonlyMap<number, ProvenGene>;
   /** Unsaved guesses, shared with the analyst's office (saved ones go to the notebook's Gene guesses). */
   drafts: GuessDrafts;
   /**
@@ -162,6 +201,10 @@ export class SequencingRecords {
   /** Hide the M.Sc. level's institute animals (their toggle shows only when there are some). */
   private hideRefs = false;
   private refToggle!: HTMLElement;
+  /** Show the bases at proven positions as what they do (arrows, coats, the skull) instead of letters. */
+  private signs = false;
+  /** The positions proven by papers, as of the last refresh. */
+  private proven: ReadonlyMap<number, ProvenGene> = new Map();
   /** The genotype filter: per position, '' (any), one base (at least one copy) or two (exactly that pair, any order). */
   private readonly geno: string[] = Array(NUM_LOCI).fill('');
   private readonly genoMenu: HTMLDetailsElement;
@@ -302,6 +345,14 @@ export class SequencingRecords {
         : L("The institute's animals are shown — click to hide them", 'Животные института показаны — нажмите, чтобы скрыть');
       this.refresh();
     });
+    // At positions proven by a paper, the bases can show what they do instead of their letters (the switch is in
+    // the table head, above the chromosome numbers).
+    this.head.addEventListener('change', (e) => {
+      const box = e.target as HTMLInputElement;
+      if (!box.matches('[data-signs]')) return;
+      this.signs = box.checked;
+      this.refresh();
+    });
 
     // Sorting: a dropdown, and a button to reverse the order (your own order has no direction).
     this.sortSelect = el.querySelector<HTMLDetailsElement>('[data-sort-select]')!;
@@ -435,12 +486,22 @@ export class SequencingRecords {
     this.head.innerHTML =
       `<th class="seqres__animal">${L('Animal', 'Животное')}</th><th class="seqres__looks">${L('Looks', 'Вид')}</th>` +
       MEASURE_COLS.filter((c) => this.columns.has(c.key)).map((c) => `<th class="seqres__measure" title="${c.tip}">${c.head}</th>`).join('') +
-      `<th class="seqres__chr" title="${L('Each cell shows chromosome 1 on top and chromosome 2 below, so you can read whole chromosomes along a row', 'В каждой клетке сверху хромосома 1, снизу хромосома 2 — вдоль строки читается целая хромосома')}">${L('chr', 'хр')}</th>` +
+      `<th class="seqres__chr"><label class="seqres__signtoggle"><input type="checkbox" data-signs aria-label="${L('Show what the alleles do', 'Показать, что делают аллели')}" />${LETTERS_ICON}${SIGNS_ICON}</label>` +
+      `<span title="${L('Each cell shows chromosome 1 on top and chromosome 2 below, so you can read whole chromosomes along a row', 'В каждой клетке сверху хромосома 1, снизу хромосома 2 — вдоль строки читается целая хромосома')}">${L('chr', 'хр')}</span></th>` +
       Array.from(
         { length: NUM_LOCI },
         (_, i) => `<th data-locus="${i}"><div class="seqres__num">${i + 1}</div><div class="seqres__tag"></div></th>`,
       ).join('');
     for (let i = 0; i < NUM_LOCI; i++) this.renderHeaderTag(i);
+    this.syncSignToggle();
+  }
+
+  /** The allele-pictures switch: shown once a paper has proven a position, ticked while the pictures are on. */
+  private syncSignToggle(): void {
+    const label = this.head.querySelector<HTMLElement>('.seqres__signtoggle')!;
+    label.style.display = this.proven.size ? '' : 'none';
+    label.title = this.signs ? SIGNS_ON_TIP : SIGNS_OFF_TIP;
+    label.querySelector<HTMLInputElement>('input')!.checked = this.signs;
   }
 
   /** Does an animal's DNA fit the genotype filter? Positions not read yet don't fit a position that is typed. */
@@ -496,6 +557,9 @@ export class SequencingRecords {
     // the institute toggle only on a farm that has institute animals (the M.Sc. level)
     const hasRefs = all.some((r) => this.opts.isReference(r.animalId));
     this.refToggle.style.display = hasRefs ? '' : 'none';
+    // the allele-pictures switch once a paper has proven a position
+    this.proven = this.opts.proven();
+    this.syncSignToggle();
     const records = this.sorted(
       all.filter((r) => {
         const reference = this.opts.isReference(r.animalId);
@@ -551,11 +615,13 @@ export class SequencingRecords {
         `<td class="seqres__chr"><span>1</span><span>2</span></td>` +
         // Chromosome 1's base on top, chromosome 2's below: read whole chromosomes along each line.
         r.loci
-          .map((l, i) =>
-            l
-              ? `<td data-locus="${i}" data-bases="${l[0]}${l[1]}"><span class="base base--${l[0]}">${l[0]}</span><span class="base base--${l[1]}">${l[1]}</span></td>`
-              : `<td data-locus="${i}" class="is-unread"><span>·</span><span>·</span></td>`,
-          )
+          .map((l, i) => {
+            if (!l) return `<td data-locus="${i}" class="is-unread"><span>·</span><span>·</span></td>`;
+            const signs = this.signs ? this.proven.get(i)?.signs : undefined;
+            return signs
+              ? `<td data-locus="${i}" data-bases="${l[0]}${l[1]}" class="is-signs">${this.signHtml(signs[l[0]])}${this.signHtml(signs[l[1]])}</td>`
+              : `<td data-locus="${i}" data-bases="${l[0]}${l[1]}"><span class="base base--${l[0]}">${l[0]}</span><span class="base base--${l[1]}">${l[1]}</span></td>`;
+          })
           .join('');
       this.body.appendChild(tr);
     }
@@ -720,14 +786,40 @@ export class SequencingRecords {
     const th = this.head.querySelector<HTMLElement>(`th[data-locus="${locus}"]`)!;
     const g = this.opts.drafts.shown(locus);
     const dirty = this.opts.drafts.has(locus);
-    const option = AFFECTS_OPTIONS.find((o) => o.value === g.affects) ?? AFFECTS_OPTIONS[0];
+    // a position proven by a paper: what it really affects, as its trait's icon
+    const proven = this.proven.get(locus);
+    const affects = proven ? proven.affects : g.affects;
+    const option = AFFECTS_OPTIONS.find((o) => o.value === affects) ?? AFFECTS_OPTIONS[0];
     const tag = th.querySelector<HTMLElement>('.seqres__tag')!;
-    tag.textContent = option.short + (dirty ? '•' : '');
-    th.dataset.affects = g.affects || 'unknown';
+    const icon = proven ? this.traitIcon(affects) : null;
+    if (icon) tag.innerHTML = `<img src="${icon}" alt="${option.short}" />${dirty ? '•' : ''}`;
+    else tag.textContent = option.short + (dirty ? '•' : '');
+    th.dataset.affects = affects || 'unknown';
     th.classList.toggle('is-draft', dirty);
     th.title =
-      `${L('Position', 'Позиция')} ${locus + 1}: ${g.affects ? option.label : L('not sure yet', 'пока неясно')}${g.notes ? `\n${g.notes}` : ''}` +
+      `${L('Position', 'Позиция')} ${locus + 1}: ${affects ? option.label : L('not sure yet', 'пока неясно')}` +
+      (proven ? L(' (proven by your paper)', ' (подтверждено вашей статьёй)') : '') +
+      `${g.notes ? `\n${g.notes}` : ''}` +
       (dirty ? L('\n• not saved to the notebook yet', '\n• ещё не сохранено в блокнот') : '');
+  }
+
+  /** The icon of what a proven position affects (a picture URL), or null for a position that does nothing. */
+  private traitIcon(affects: string): string | null {
+    const key = TRAIT_ICONS[affects];
+    if (key) return this.iconUrl(key);
+    const coat = TRAIT_COATS[affects];
+    return coat ? this.portrait(coat, 'female') : null;
+  }
+
+  /** One base at a proven position, drawn as what it does. */
+  private signHtml(sign: AlleleSign): string {
+    if (sign === 'up') return `<span class="sign sign--up">${ARROW_UP}</span>`;
+    if (sign === 'down') return `<span class="sign sign--down">${ARROW_DOWN}</span>`;
+    if (sign === 'zero') return '<span class="sign sign--zero">0</span>';
+    if (sign === 'lethal') return `<span class="sign"><img class="sign__skull" src="${this.iconUrl('cat-lethal')}" alt="" /></span>`;
+    // no effect (not white, not lethal, a position doing nothing): a see-through cow
+    const coat = SIGN_COATS[sign];
+    return `<span class="sign"><img class="sign__cow${coat ? '' : ' is-clear'}" src="${this.portrait(coat ?? 'brown', 'female')}" alt="" /></span>`;
   }
 
   /** Hovering a cell shows the player's notes for the two bases in it. */
@@ -747,6 +839,16 @@ export class SequencingRecords {
     }
   }
 }
+
+/** The allele-pictures switch's hover notes, off and on. */
+const SIGNS_OFF_TIP = L(
+  'Alleles are shown as letters — click to show what they do (at the positions proven by your papers)',
+  'Аллели показаны буквами — нажмите, чтобы показать, что они делают (в генах, подтверждённых вашими статьями)',
+);
+const SIGNS_ON_TIP = L(
+  'Alleles at the positions proven by your papers show what they do — click to show letters',
+  'Аллели в генах, подтверждённых вашими статьями, показаны значками — нажмите, чтобы показать буквы',
+);
 
 function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);

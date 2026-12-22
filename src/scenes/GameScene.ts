@@ -79,7 +79,7 @@ import { butcher, fatText, FOODS, hayPriceOn, marketRules, milkFat, productIds, 
 import { AUTOSAVE_MS, SAVE_VERSION, writeSave, type SaveData } from '../save';
 import { AnimalPopup, describeStatus, type AnimalRecord } from '../ui/AnimalPopup';
 import { HelpPanel } from '../ui/HelpPanel';
-import { cannotPublish, guessIsCorrect, PUBLISH_COST, trueAffects, type Publication } from '../publishing';
+import { cannotPublish, guessIsCorrect, provenGene, PUBLISH_COST, trueAffects, type Publication } from '../publishing';
 import { referenceHerd, referenceId, referenceName, type ReferenceAnimal } from '../referenceHerd';
 import { Hud } from '../ui/Hud';
 import { MarketWindow, type MarketTab } from '../ui/MarketWindow';
@@ -442,6 +442,7 @@ export class GameScene extends Phaser.Scene {
       isReference: (id) => this.references.some((r) => r.id === id),
       animalInfo: (id) => this.animalInfo(id),
       growth: (id) => this.animals.find((a) => a.id === id)?.growthProgress ?? null,
+      proven: () => new Map(this.publications.filter((p) => p.correct).map((p) => [p.locus, provenGene(this.genetics, p.locus)])),
       drafts: this.guessDrafts,
       measurements: () => {
         type Row = { fat: string | null; milk: string | null; meat: string | null; stillborn: string | null; fatValue: number | null; milkMs: number | null; meatValue: number | null; stillbornValue: number | null };
@@ -3255,7 +3256,10 @@ export class GameScene extends Phaser.Scene {
       events: {
         onMilk: (a) => this.produceMilk(a),
         onBirth: (mother, sire) => this.giveBirth(mother, sire),
-        onGrownUp: (a) => this.floatText(a.x, a.y - 40, L(`${a.label} grew up!`, `${a.label} ${a.sex === 'female' ? 'подросла' : 'подрос'}!`), '#faf6ed', 15),
+        onGrownUp: (a) => {
+          this.floatText(a.x, a.y - 40, L(`${a.label} grew up!`, `${a.label} ${a.sex === 'female' ? 'подросла' : 'подрос'}!`), '#faf6ed', 15);
+          if (a.input) a.input.cursor = this.cursorOver(a); // grown up, it can be slaughtered now
+        },
         onStarved: (a) => this.starve(a),
         onOldAge: (a) => {
           this.floatText(a.x, a.y - a.displayHeight - 8, L(`${a.label} died of old age`, `${a.label} ${ruSex(a, 'умерла', 'умер')} от старости`), '#f5f0e4', 16);
@@ -3267,7 +3271,7 @@ export class GameScene extends Phaser.Scene {
       },
     });
     animal.setInteractive({ useHandCursor: true, draggable: true });
-    if (animal.input && (this.slaughterMode || this.placingFood || this.fenceMode)) animal.input.cursor = this.slaughterMode ? this.axeCursor : this.placingFood ? this.hayCursor : this.hammerCursor;
+    if (animal.input) animal.input.cursor = this.cursorOver(animal);
     // A left press-and-release without moving counts as a tap: opens its menu,
     // or the slaughter confirmation in slaughter mode.
     onTap(animal, () => animal.emit('tap'));
@@ -3475,12 +3479,21 @@ export class GameScene extends Phaser.Scene {
     this.applyToolCursor();
   }
 
-  /** The cursor for the tool in use, also over animals: the axe (slaughter), the hay stack (feeding), the hammer (fences). */
+  /** The cursor for the tool in use: the axe (slaughter), the hay stack (feeding), the hammer (fences), a crosshair (feeding spots). */
+  private get toolCursor(): string {
+    return this.slaughterMode ? this.axeCursor : this.placingFood ? this.hayCursor : this.fenceMode ? this.hammerCursor : this.feedSpotMode ? 'crosshair' : '';
+  }
+
+  /** The cursor over an animal: the tool's (the hand without one), but a "no" sign over a calf with the knife (calves can't be slaughtered). */
+  private cursorOver(a: Animal): string {
+    if (this.slaughterMode && !a.isAdult) return 'not-allowed';
+    return this.toolCursor || 'pointer';
+  }
+
+  /** The cursor for the tool in use, also over animals. */
   private applyToolCursor(): void {
-    const tool = this.slaughterMode ? this.axeCursor : this.placingFood ? this.hayCursor : this.fenceMode ? this.hammerCursor : this.feedSpotMode ? 'crosshair' : '';
-    const overAnimals = tool || 'pointer';
-    this.input.setDefaultCursor(tool);
-    for (const a of this.animals) if (a.input) a.input.cursor = overAnimals;
+    this.input.setDefaultCursor(this.toolCursor);
+    for (const a of this.animals) if (a.input) a.input.cursor = this.cursorOver(a);
   }
 
   /** The hay stack picture, cursor-sized (32 px tall), with its hot spot where the hay lands (its middle). */
@@ -3499,6 +3512,11 @@ export class GameScene extends Phaser.Scene {
   }
 
   private slaughter(a: Animal): void {
+    if (!a.isAdult && !a.dead) {
+      // Calves can't be slaughtered. The knife stays in hand, to pick a grown animal instead.
+      this.floatText(a.x, a.y - a.displayHeight / 2 - 20, L('Too young to slaughter', 'Слишком молодое для забоя'), '#faf6ed', 15);
+      return;
+    }
     this.setSlaughterMode(false);
     if (a.dead) return;
     const meat = butcher(a);
