@@ -16,6 +16,54 @@ const BEAK_MS = 170;
 const BLINK_MS = 140;
 /** The eyes open this long between the two blinks of a pair (ms). */
 const BLINK_GAP_MS = 170;
+/**
+ * A pair of hops, bouncy: he crouches, springs up (stretched), lands squashed and springs straight up again, then lands
+ * with a little wobble. How long each part takes (ms), and how high a hop goes (px).
+ */
+const CROUCH_MS = 80;
+const AIR_MS = 240;
+const BOUNCE_MS = 90;
+const LAND_MS = 160;
+const HOP_PX = 6;
+const HOPS_MS = CROUCH_MS + AIR_MS + BOUNCE_MS + AIR_MS + LAND_MS;
+/** Awake, he rests this long between a pair of hops and a pair of blinks (ms): at least the first, up to both together. */
+const REST_MS = 2000;
+const REST_SPREAD_MS = 1500;
+
+/** Whether his eyes are shut `t` ms into a pair of blinks. */
+function blinking(t: number): boolean {
+  return t < BLINK_MS || (t >= BLINK_MS + BLINK_GAP_MS && t < 2 * BLINK_MS + BLINK_GAP_MS);
+}
+
+/** How he stands: lifted this many px, his width and height times these (his feet stay put). */
+interface Pose {
+  readonly up: number;
+  readonly sx: number;
+  readonly sy: number;
+}
+const STANDING: Pose = { up: 0, sx: 1, sy: 1 };
+
+/** Squashed by `a` (0.1: 10% lower and 6% wider); a negative `a` stretches him. */
+const squashed = (a: number): Pose => ({ up: 0, sx: 1 + 0.6 * a, sy: 1 - a });
+
+/** In the air, `p` (0…1) of the way through a hop: up and down like a thrown ball, stretched while fast (near the roof). */
+function airborne(p: number): Pose {
+  const speed = Math.abs(1 - 2 * p);
+  return { up: HOP_PX * 4 * p * (1 - p), sx: 1 - 0.05 * speed, sy: 1 + 0.08 * speed };
+}
+
+/** His pose `t` ms into a pair of hops. */
+function hopPose(t: number): Pose {
+  if (t < CROUCH_MS) return squashed(0.1 * Math.sin((Math.PI / 2) * (t / CROUCH_MS)));
+  t -= CROUCH_MS;
+  if (t < AIR_MS) return airborne(t / AIR_MS);
+  t -= AIR_MS;
+  if (t < BOUNCE_MS) return squashed(0.12 * Math.sin(Math.PI * (t / BOUNCE_MS)));
+  t -= BOUNCE_MS;
+  if (t < AIR_MS) return airborne(t / AIR_MS);
+  const q = Math.min(1, (t - AIR_MS) / LAND_MS);
+  return squashed(0.13 * Math.sin(2 * Math.PI * q) * (1 - q)); // squashed on landing, then springs back a little past
+}
 
 /** What a save keeps of him: the day he wakes up and how many tips he has told. */
 export interface RoosterState {
@@ -42,11 +90,15 @@ export class Rooster {
   private sway: Phaser.Tweens.Tween | null = null;
   private readonly baseY: number;
   private zCount = 0;
-  /** Awake: ms until the next blink, and how long the eyes stay shut now. */
-  private blinkWait = 2000;
-  private blinkLeft = 0;
-  /** True after the first blink of a pair (the second follows right after it). */
-  private blinkSecond = false;
+  /**
+   * Awake, he goes: a rest, two hops, a rest, two blinks, a rest, two hops… `idle` is the pair under way (and ms
+   * since it began), `restLeft` the rest before the next one, `nextIdle` which pair comes next.
+   */
+  private idle: { readonly kind: 'hop' | 'blink'; t: number } | null = null;
+  private restLeft = REST_MS;
+  private nextIdle: 'hop' | 'blink' = 'hop';
+  /** His scale standing still (squashing and stretching is relative to it). */
+  private readonly baseScale: number;
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -65,6 +117,7 @@ export class Rooster {
     this.told = new Set(state?.told ?? (state?.fewAnimalsTold ? ['fewAnimals'] : []));
     this.baseY = y;
     this.bird = scene.add.image(x, y, 'rooster-sleep').setOrigin(0.5, 1).setDepth(depth);
+    this.baseScale = this.bird.scaleX;
     // a generous box around the whole bird (pixel-perfect testing samples the 3x picture at game-size coordinates,
     // which put the clickable spot below and to the right of him)
     const fw = this.bird.width;
@@ -117,25 +170,36 @@ export class Rooster {
       if (this.talkLeft <= 0) this.goToSleep();
       return;
     }
-    // awake: a blink every few seconds (when there is a blinking picture: the clay rooster has one)
-    if (this.awake && this.scene.textures.exists('rooster-blink')) {
-      // blinks come in pairs: shut, open for a moment, shut again; then a pause of a few seconds
-      if (this.blinkLeft > 0) this.blinkLeft -= delta;
-      else if ((this.blinkWait -= delta) <= 0) {
-        this.blinkLeft = BLINK_MS;
-        this.blinkSecond = !this.blinkSecond;
-        this.blinkWait = this.blinkSecond ? BLINK_GAP_MS : 2500 + Math.random() * 3000; // counted once the eyes reopen
+    // awake: a rest, two little hops, a rest, two blinks, and so on
+    if (this.awake) {
+      if (this.idle) {
+        this.idle.t += delta;
+        if (this.idle.t >= (this.idle.kind === 'hop' ? HOPS_MS : 2 * BLINK_MS + BLINK_GAP_MS)) {
+          this.idle = null;
+          this.restLeft = REST_MS + Math.random() * REST_SPREAD_MS;
+        }
+      } else if ((this.restLeft -= delta) <= 0) {
+        this.idle = { kind: this.nextIdle, t: 0 };
+        this.nextIdle = this.nextIdle === 'hop' ? 'blink' : 'hop';
       }
     }
     this.refresh();
   }
 
-  /** The right picture for now: asleep (swaying, snoring) or awake (standing still, blinking now and then). */
+  /** In the middle of a blink (when there is a blinking picture). */
+  private get eyesShut(): boolean {
+    return this.idle?.kind === 'blink' && blinking(this.idle.t) && this.scene.textures.exists('rooster-blink');
+  }
+
+  /** The right picture for now: asleep (swaying, snoring) or awake (hopping and blinking now and then). */
   private refresh(): void {
     const awake = this.awake && !this.talking;
     if (this.bird.input) this.bird.input.cursor = awake ? 'pointer' : 'default';
+    const pose = awake && this.idle?.kind === 'hop' ? hopPose(this.idle.t) : STANDING;
+    this.bird.y = this.baseY - pose.up;
+    this.bird.setScale(this.baseScale * pose.sx, this.baseScale * pose.sy);
     if (this.talking) return;
-    const key = awake ? (this.blinkLeft > 0 ? 'rooster-blink' : 'rooster-shut') : 'rooster-sleep';
+    const key = awake ? (this.eyesShut ? 'rooster-blink' : 'rooster-shut') : 'rooster-sleep';
     if (this.bird.texture.key !== key) this.bird.setTexture(key);
     // asleep: a slow sway from the feet, as if breathing
     if (this.asleep && !this.sway) {
@@ -190,6 +254,10 @@ export class Rooster {
     }
     this.talkLeft = TIP_MS;
     this.beakTimer = 0;
+    this.idle = null;
+    this.restLeft = REST_MS;
+    this.nextIdle = 'hop';
+    this.refresh(); // standing (out of any hop) before the bubble is placed by his size
     this.bird.setTexture('rooster-open');
     this.bubble = this.makeBubble(tip);
     this.refresh();

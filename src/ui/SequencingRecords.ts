@@ -84,18 +84,18 @@ const SIGN_COATS: Partial<Record<AlleleSign, CoatColor>> = {
   white: 'white',
 };
 
-/** Arrows for a base that raises or lowers an additive trait. */
-const ARROW_UP = '<svg viewBox="0 0 12 14" aria-hidden="true"><path d="M6 .8 11.4 7H8.2v6.2H3.8V7H.6z"/></svg>';
-const ARROW_DOWN = '<svg viewBox="0 0 12 14" aria-hidden="true"><path d="M6 13.2 11.4 7H8.2V.8H3.8V7H.6z"/></svg>';
+/** A plus for a base that raises an additive trait, a minus for one that lowers it. */
+const PLUS = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M4.6 1h2.8v3.6H11v2.8H7.4V11H4.6V7.4H1V4.6h3.6z"/></svg>';
+const MINUS = '<svg viewBox="0 0 12 12" aria-hidden="true"><path d="M1 4.6h10v2.8H1z"/></svg>';
 
-/** The allele-pictures switch: the bases as letters (A T / G C) or as what they do (an up and a down arrow). */
+/** The allele-pictures switch: the bases as letters (A T / G C) or as what they do (a plus and a minus). */
 const LETTERS_ICON =
   '<svg class="seqres__symicon is-letters" viewBox="0 0 26 24" aria-hidden="true">' +
   '<text x="7" y="10.5" fill="#4d6e2c">A</text><text x="19" y="10.5" fill="#93392b">T</text>' +
   '<text x="7" y="22" fill="#a0711b">G</text><text x="19" y="22" fill="#2f5583">C</text></svg>';
 const SIGNS_ICON =
   '<svg class="seqres__symicon is-signs" viewBox="0 0 26 24" aria-hidden="true">' +
-  '<path fill="#4f7d2c" d="M7 2 13 9.5H9.4V21H4.6V9.5H1z"/><path fill="#a3402f" d="M19 22 25 14.5H21.4V3H16.6V14.5H13z"/></svg>';
+  '<path fill="#4f7d2c" d="M5.4 7h3.2v3.4H12v3.2H8.6V17H5.4v-3.4H2v-3.2h3.4z"/><path fill="#a3402f" d="M14 10.4h10v3.2H14z"/></svg>';
 
 /** Main (body) coat colors in sorting order; white — incl. white with black patches — last. */
 const COLOR_ORDER = ['black', 'brown', 'red', 'white'];
@@ -201,7 +201,7 @@ export class SequencingRecords {
   /** Hide the M.Sc. level's institute animals (their toggle shows only when there are some). */
   private hideRefs = false;
   private refToggle!: HTMLElement;
-  /** Show the bases at proven positions as what they do (arrows, coats, the skull) instead of letters. */
+  /** Show the bases at proven positions as what they do (+ and −, coats, the skull) instead of letters. */
   private signs = false;
   /** The positions proven by papers, as of the last refresh. */
   private proven: ReadonlyMap<number, ProvenGene> = new Map();
@@ -813,8 +813,8 @@ export class SequencingRecords {
 
   /** One base at a proven position, drawn as what it does. */
   private signHtml(sign: AlleleSign): string {
-    if (sign === 'up') return `<span class="sign sign--up">${ARROW_UP}</span>`;
-    if (sign === 'down') return `<span class="sign sign--down">${ARROW_DOWN}</span>`;
+    if (sign === 'up') return `<span class="sign sign--plus">${PLUS}</span>`;
+    if (sign === 'down') return `<span class="sign sign--minus">${MINUS}</span>`;
     if (sign === 'zero') return '<span class="sign sign--zero">0</span>';
     if (sign === 'lethal') return `<span class="sign"><img class="sign__skull" src="${this.iconUrl('cat-lethal')}" alt="" /></span>`;
     // no effect (not white, not lethal, a position doing nothing): a see-through cow

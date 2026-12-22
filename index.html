@@ -309,7 +309,7 @@
       .seqres__nograve::after { transform: rotate(-35deg); }
       .seqres__hidedead input:checked + .seqres__nograve::before, .seqres__hidedead input:checked + .seqres__nograve::after { display: block; }
       .seqres__hidedead:hover .seqres__nograve { filter: brightness(1.12); }
-      /* the allele-pictures switch (shown once a paper proves a position): letters A T / G C, or an up and a down arrow */
+      /* the allele-pictures switch (shown once a paper proves a position): letters A T / G C, or a plus and a minus */
       .seqres__signtoggle { display: flex; justify-content: center; margin-bottom: 3px; cursor: pointer; }
       .seqres__signtoggle input { display: none; }
       .seqres__symicon { width: 24px; height: 22px; display: block; }
@@ -324,11 +324,11 @@
       .seqres__table th[data-affects="none"] { color: #bebdb7; }
       /* a position proven by a paper: its trait's icon instead of its name */
       .seqres__tag img { height: 17px; width: auto; display: inline-block; vertical-align: middle; margin-top: 1px; }
-      /* the bases at a proven position as what they do: arrows (up, down), 0, cows, the skull */
+      /* the bases at a proven position as what they do: + (raises), − (lowers), 0, cows, the skull */
       .seqres__table td.is-signs > .sign { display: flex; align-items: center; justify-content: center; height: 17px; line-height: 1; }
-      .seqres__table .sign svg { width: 12px; height: 14px; display: block; }
-      .seqres__table .sign--up svg { fill: #4f7d2c; }
-      .seqres__table .sign--down svg { fill: #a3402f; }
+      .seqres__table .sign svg { width: 11px; height: 11px; display: block; }
+      .seqres__table .sign--plus svg { fill: #4f7d2c; }
+      .seqres__table .sign--minus svg { fill: #a3402f; }
       .seqres__table .sign--zero { color: #a6a59d; font-size: 14px; }
       .seqres__table .sign__cow { height: 16px; width: auto; display: block; }
       .seqres__table .sign__cow.is-clear { opacity: 0.25; filter: grayscale(1); }
