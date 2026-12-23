@@ -6,6 +6,8 @@ import type { SequenceRecord } from './SequencingRecords';
 /** One trait the player can observe, with the value seen for each animal that has one. */
 export interface TraitSeries {
   readonly key: string;
+  /** What a position affecting this trait is said to affect (an AFFECTS_OPTIONS value, e.g. 'bodySize'). */
+  readonly affects: string;
   readonly label: string;
   /** Axis label, e.g. "bottles per day" or "1 = yes, 0 = no". */
   readonly unit: string;
@@ -62,6 +64,11 @@ export class AssociationView {
   private readonly autoHidden = new Set<number>();
   private readonly showAll: HTMLButtonElement;
   private current = 0;
+  /**
+   * The positions worth showing for the chosen trait when what every position affects is known (the B.Sc. level):
+   * the ones affecting it. Null when the player has to find that out (every position is shown).
+   */
+  private onlyLoci: ReadonlySet<number> | null = null;
 
   constructor(private readonly opts: AssociationOptions) {
     this.el = document.createElement('div');
@@ -122,9 +129,16 @@ export class AssociationView {
     });
   }
 
-  /** Positions not hidden, in order. */
+  /** Positions not hidden (and, on the B.Sc. level, affecting the chosen trait), in order. */
   private shownLoci(): number[] {
-    return [...Array(NUM_LOCI).keys()].filter((i) => !this.hidden.has(i));
+    return [...Array(NUM_LOCI).keys()].filter((i) => !this.hidden.has(i) && (!this.onlyLoci || this.onlyLoci.has(i)));
+  }
+
+  /** On the B.Sc. level (what every position affects is known): the positions affecting `trait`; else null. */
+  private lociFor(trait: TraitSeries): ReadonlySet<number> | null {
+    const known = [...Array(NUM_LOCI).keys()].map((i) => this.opts.guesses.known(i));
+    if (known.some((k) => k === null)) return null;
+    return new Set(known.flatMap((k, i) => (k === trait.affects ? [i] : [])));
   }
 
   /** `locus` if shown, else the next shown position after it (or before, at the end). */
@@ -202,16 +216,20 @@ export class AssociationView {
 
   private markCurrent(): void {
     this.opts.onCurrent(this.current);
-    this.strip.querySelectorAll('[data-jump]').forEach((b, i) => {
+    this.strip.querySelectorAll<HTMLElement>('[data-jump]').forEach((b, i) => {
       b.classList.toggle('is-current', i === this.current && !this.hidden.has(i));
       b.classList.toggle('is-hidden', this.hidden.has(i));
+      // B.Sc.: only the chosen trait's positions are in the strip
+      b.style.display = this.onlyLoci && !this.onlyLoci.has(i) ? 'none' : '';
     });
-    this.showAll.textContent = L(`Show all (${this.hidden.size} hidden)`, `Показать все (скрыто: ${this.hidden.size})`);
-    this.showAll.style.display = this.hidden.size ? '' : 'none';
+    const hidden = [...this.hidden].filter((i) => !this.onlyLoci || this.onlyLoci.has(i)).length;
+    this.showAll.textContent = L(`Show all (${hidden} hidden)`, `Показать все (скрыто: ${hidden})`);
+    this.showAll.style.display = hidden ? '' : 'none';
   }
 
   private render(): void {
     const trait = this.opts.traits().find((t) => t.key === this.traitSelect.value);
+    this.onlyLoci = trait ? this.lociFor(trait) : null;
     this.rows.replaceChildren();
     this.rowEls.clear();
     this.markCurrent();
@@ -239,10 +257,11 @@ export class AssociationView {
       return;
     }
     const withTrait = records.filter((r) => trait.values.has(r.animalId));
-    this.summary.textContent = L(
-      `${withTrait.length} sequenced animal${withTrait.length === 1 ? '' : 's'} with this trait known`,
-      `Секвенированных животных с известным признаком: ${withTrait.length}`,
-    );
+    this.summary.textContent =
+      L(
+        `${withTrait.length} sequenced animal${withTrait.length === 1 ? '' : 's'} with this trait known`,
+        `Секвенированных животных с известным признаком: ${withTrait.length}`,
+      ) + (this.onlyLoci ? L(' · only the positions affecting it', ' · только позиции, которые на него влияют') : '');
 
     // One y range for every plot of every position, so rows compare at a glance while scrolling.
     const ys = withTrait.map((r) => trait.values.get(r.animalId)!);
@@ -251,7 +270,7 @@ export class AssociationView {
     const pad = trait.binary ? 0.12 : (hi - lo) * 0.08;
     const yRange: [number, number] = [lo - pad, hi + pad];
 
-    if (this.hidden.size === NUM_LOCI) {
+    if (this.shownLoci().length === 0) {
       this.rows.innerHTML = L(
         '<p class="assoc__empty">Every position is hidden. Click a number above (or <b>Show all</b>) to show it again.</p>',
         '<p class="assoc__empty">Все позиции скрыты. Нажмите ЛКМ на номер выше (или <b>Показать все</b>), чтобы вернуть.</p>',

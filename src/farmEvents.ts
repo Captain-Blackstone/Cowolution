@@ -187,16 +187,19 @@ function coatCows(coat: CoatColor): string {
   return patches ? `${body} cows with ${patches} patches` : `${body} cows`;
 }
 
-/** Russian coat names: «чёрная с белыми пятнами» (nom.) and «чёрной масти с белыми пятнами» (“of … coat”). */
-const COAT_RU: Record<CoatColor, { nom: string; gen: string }> = {
-  white: { nom: 'белая', gen: 'белой масти' },
-  'white-black': { nom: 'белая с чёрными пятнами', gen: 'белой масти с чёрными пятнами' },
-  black: { nom: 'чёрная', gen: 'чёрной масти' },
-  'black-white': { nom: 'чёрная с белыми пятнами', gen: 'чёрной масти с белыми пятнами' },
-  brown: { nom: 'бурая', gen: 'бурой масти' },
-  'brown-white': { nom: 'бурая с белыми пятнами', gen: 'бурой масти с белыми пятнами' },
-  red: { nom: 'рыжая', gen: 'рыжей масти' },
-  'red-white': { nom: 'рыжая с белыми пятнами', gen: 'рыжей масти с белыми пятнами' },
+/**
+ * Russian coat names: «чёрная с белыми пятнами» (nom., of a cow), «чёрной масти с белыми пятнами» (“of … coat”) and
+ * «чёрный с белыми пятнами» (the colour itself: «рыжий — это новый чёрный»).
+ */
+const COAT_RU: Record<CoatColor, { nom: string; gen: string; colour: string }> = {
+  white: { nom: 'белая', gen: 'белой масти', colour: 'белый' },
+  'white-black': { nom: 'белая с чёрными пятнами', gen: 'белой масти с чёрными пятнами', colour: 'белый с чёрными пятнами' },
+  black: { nom: 'чёрная', gen: 'чёрной масти', colour: 'чёрный' },
+  'black-white': { nom: 'чёрная с белыми пятнами', gen: 'чёрной масти с белыми пятнами', colour: 'чёрный с белыми пятнами' },
+  brown: { nom: 'бурая', gen: 'бурой масти', colour: 'бурый' },
+  'brown-white': { nom: 'бурая с белыми пятнами', gen: 'бурой масти с белыми пятнами', colour: 'бурый с белыми пятнами' },
+  red: { nom: 'рыжая', gen: 'рыжей масти', colour: 'рыжий' },
+  'red-white': { nom: 'рыжая с белыми пятнами', gen: 'рыжей масти с белыми пятнами', colour: 'рыжий с белыми пятнами' },
 };
 
 /** “15 монет” (Russian only). */
@@ -617,7 +620,7 @@ export class FarmEvents {
           title: L('Miss Moo-niverse Pageant', 'Конкурс красоты «Рожки да Ножки»'),
           coat,
           trait: L('Coat color', 'Масть'),
-          headline: L(`“${name.toUpperCase()}” IS THE NEW BLACK, SAY PAGEANT JUDGES`, `«${ru.nom.toUpperCase()}» — ЭТО НОВЫЙ ЧЁРНЫЙ, ЗАЯВЛЯЕТ ЖЮРИ КОНКУРСА`),
+          headline: L(`“${name.toUpperCase()}” IS THE NEW BLACK, SAY PAGEANT JUDGES`, `«${ru.colour.toUpperCase()}» — ЭТО НОВЫЙ ЧЁРНЫЙ, ЗАЯВЛЯЕТ ЖЮРИ КОНКУРСА`),
           story: L(
             `This year's <b>Miss Moo-niverse</b> is judged by ${JUDGES}. After a heated debate, the jury ` +
               `decided that cows with a <b>${name}</b> coat are fashionable this year. Farms are invited to show a matching group.`,

@@ -2,8 +2,9 @@ import Phaser from 'phaser';
 import { currentDesign } from '../art';
 import { clock } from '../clock';
 import { HUD_DEPTH } from '../config';
+import { difficulty } from '../difficulty';
 import { css, PALETTE } from '../palette';
-import { NO_MORE_TIPS, nthTip, type UrgentTip } from '../roosterTips';
+import { NO_MORE_TIPS, nextTip, type UrgentTip } from '../roosterTips';
 import { clayText } from '../ui/clayText';
 
 /** Days the rooster sleeps between tips (about 3 months). */
@@ -65,9 +66,10 @@ function hopPose(t: number): Pose {
   return squashed(0.13 * Math.sin(2 * Math.PI * q) * (1 - q)); // squashed on landing, then springs back a little past
 }
 
-/** What a save keeps of him: the day he wakes up and how many tips he has told. */
+/** What a save keeps of him: the day he wakes up and how far he has got through the tips. */
 export interface RoosterState {
   readonly wakeDay: number;
+  /** How far through the game's shuffled tips he has got (tips that don't apply on the level are counted, never told). */
   readonly tipsShown: number;
   /** Has he told the one-time "you need more cows" tip (older saves; now in `told`)? */
   readonly fewAnimalsTold?: boolean;
@@ -247,10 +249,10 @@ export class Rooster {
       tip = urgent.text;
       this.told.add(urgent.id);
     } else {
-      // each shuffled tip once; after the last one, he says so (and keeps saying it)
-      const next = nthTip(this.seed, this.tipsShown);
-      tip = next ?? NO_MORE_TIPS;
-      if (next) this.tipsShown++;
+      // each shuffled tip once (none that doesn't apply on the level); after the last one, he says so (and keeps saying it)
+      const next = nextTip(this.seed, this.tipsShown, difficulty());
+      tip = next?.text ?? NO_MORE_TIPS;
+      if (next) this.tipsShown = next.shown;
     }
     this.talkLeft = TIP_MS;
     this.beakTimer = 0;

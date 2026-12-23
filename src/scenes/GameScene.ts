@@ -1009,8 +1009,8 @@ export class GameScene extends Phaser.Scene {
     if (difficulty() === 'bsc') {
       this.addNews(
         L(
-          'B.Sc.: what every gene affects is already in your notebook (Gene guesses). Find out which bases do what.',
-          'Бакалавр: на что влияет каждый ген, уже записано в блокноте (Догадки о генах). Выясните, что делает каждый нуклеотид.',
+          'B.Sc.: what every gene affects is already in your notebook (Gene guesses). Work out the effects of the alleles (versions of the gene).',
+          'Бакалавр: на что влияет каждый ген, уже записано в блокноте (Догадки о генах). Выясните эффекты аллелей (вариантов гена).',
         ),
         true,
       );
@@ -1036,8 +1036,8 @@ export class GameScene extends Phaser.Scene {
     const level = difficulty();
     const levelText = {
       bsc: L(
-        'What every gene affects is already written in your notebook (the Gene guesses tab). What is left is to find out which bases do what.',
-        'На что влияет каждый ген, уже записано в блокноте (вкладка «Догадки о генах»). Осталось выяснить, какие нуклеотиды что делают.',
+        "What every gene affects is already written in your notebook (the Gene guesses tab). All that's left is to work out the effects of the alleles (versions of the gene).",
+        'На что влияет каждый ген, уже записано в блокноте (вкладка «Догадки о генах»). Осталось только выяснить эффекты аллелей (вариантов гена).',
       ),
       msc: L(
         "Your supervisor shared the records of the institute's 10 best animals: their DNA and traits are already in the DNA lab (marked with the institute's picture). You don't own these animals — only their data.",
@@ -3046,6 +3046,7 @@ export class GameScene extends Phaser.Scene {
       // (1.0× = an average cow, or an average bull; bulls are only drawn bigger), so the two don't form separate clumps.
       {
         key: 'size',
+        affects: 'bodySize',
         label: L('Body size', 'Вес тела'),
         unit: L('% of average for its sex', '% от среднего для пола'),
         values: new Map(this.allRecords().map((r) => [r.animalId, Math.round(r.size * 100)])),
@@ -3053,6 +3054,7 @@ export class GameScene extends Phaser.Scene {
       },
       {
         key: 'milkRate',
+        affects: 'milkInterval',
         label: L('Milk rate', 'Удойность'),
         unit: L('cartons per month', 'упаковок в месяц'),
         values: new Map(milk.filter((m) => m.averageGapMs).map((m) => [m.cowId, Math.round(((30 * DAY_MS) / m.averageGapMs!) * 100) / 100])),
@@ -3060,6 +3062,7 @@ export class GameScene extends Phaser.Scene {
       },
       {
         key: 'milkQuality',
+        affects: 'milkQuality',
         label: L('Milk fat', 'Жирность молока'),
         unit: L('average fat %', 'средняя жирность, %'),
         values: new Map(milk.map((m) => [m.cowId, milkFat(m.averageQuality)])),
@@ -3067,6 +3070,7 @@ export class GameScene extends Phaser.Scene {
       },
       {
         key: 'meatQuality',
+        affects: 'meatQuality',
         label: L('Meat marbling', 'Мраморность мяса'),
         unit: L('marbling score', 'балл мраморности'),
         values: meat,

@@ -1,24 +1,32 @@
+import type { Difficulty } from './difficulty';
 import { L } from './lang';
+
+/** A rooster's tip, and the levels it doesn't apply to (it is passed over there). */
+interface RoosterTip {
+  readonly text: string;
+  readonly notOn?: readonly Difficulty[];
+}
 
 /**
  * The rooster's tips (the rooster on the DNA lab's roof shares one each time he wakes up).
  * Each game shuffles them randomly (the same game always in the same order), and each is told once; after the last
  * one he has nothing more to say (NO_MORE_TIPS). Add new tips anywhere in the list.
  */
-export const ROOSTER_TIPS: readonly string[] = [
-  L('Spend some time learning about how genes determine each trait. Only then will you be really able to guess which genes do what.', 'Потратьте время на то, чтобы разобраться, как гены определяют каждый признак. Только тогда вы сможете по-настоящему угадывать, какой ген за что отвечает.'),
-  L('The easiest genes to guess are the ones responsible for coat color, patching and the all-white color gene. You probably need only several full genomes to do it.', 'Легче всего угадать гены масти, пятнистости и полностью белой масти. Скорее всего, для этого хватит нескольких полных геномов.'),
-  L('It is often wise not to sequence all the genes, especially if you already know some of them.', 'Часто разумно секвенировать не все гены, особенно если некоторые из них вы уже знаете.'),
-  L("Body size is the most heritable trait. Breeding your biggest animals together works even if you don't know a single gene.", 'Вес тела — самый наследуемый признак. Скрещивайте самых крупных животных между собой — это работает, даже если вы не знаете ни одного гена.'),
-  L('It is important to accumulate a lot of data for the later stages of the game. So before you slaughter an animal, it might be a good idea to sequence it first, just in case.', 'На поздних этапах игры очень пригодится много данных. Так что перед забоем животного неплохо бы его секвенировать. На всякий случай.'),
-  L('Examining your storage before selling will help you understand which cows are worth breeding without paying for record-keeping.', 'Загляните на склад перед продажей — так вы поймёте, каких коров стоит разводить, не платя за ведение записей.'),
-  L('Give your cows descriptive names. It helps a lot with navigating your herd.', 'Давайте коровам говорящие имена. Так гораздо проще ориентироваться в стаде.'),
-  L('In some ways it is more important to know the genes of your bulls than of your cows. A single bull with great genes can spread them throughout your whole herd.', 'В каком-то смысле гены быков знать важнее, чем гены коров. Один бык с отличными генами может разнести их по всему стаду.'),
-  L('If you can, try to avoid inbreeding. Gene guessing is easier when there is more genetic variation. Besides, inbred lines with lethal alleles produce more stillborn calves.', 'По возможности избегайте инбридинга. Гены угадывать проще, когда генетическое разнообразие больше. К тому же инбредные линии с летальными аллелями дают больше выкидышей.'),
-  L('Guessing genes responsible for quantitative traits is hard. You will probably need the analyst for that!', 'Угадать гены количественных признаков трудно. Скорее всего, тут вам понадобится аналитик!'),
-  L('It is possible to figure out lethal alleles on your own, but the analyst makes it much easier.', 'Летальные аллели можно вычислить и самому, но с аналитиком это гораздо проще.'),
-  L('Use fences for grouping your animals. Best ones, worst ones, the ones you want to sequence... Use your imagination.', 'Используйте изгороди, чтобы делить животных на группы. Лучшие, худшие, те, кого пора секвенировать… Дайте волю фантазии.'),
-  L('More animals usually make more money. But some cows eat more than they produce...', 'Больше животных — обычно больше денег. Но некоторые коровы съедают больше, чем приносят…'),
+export const ROOSTER_TIPS: readonly RoosterTip[] = [
+  // on B.Sc. what every gene affects is written in from the start: nothing to work out there
+  { text: L('Spend some time learning about how genes determine each trait. Only then will you be really able to guess which genes do what.', 'Потратьте время на то, чтобы разобраться, как гены определяют каждый признак. Только тогда вы сможете по-настоящему угадывать, какой ген за что отвечает.'), notOn: ['bsc'] },
+  { text: L('The easiest genes to guess are the ones responsible for coat color, patching and the all-white color gene. You probably need only several full genomes to do it.', 'Легче всего угадать гены масти, пятнистости и полностью белой масти. Скорее всего, для этого хватит нескольких полных геномов.') },
+  { text: L('It is often wise not to sequence all the genes, especially if you already know some of them.', 'Часто разумно секвенировать не все гены, особенно если некоторые из них вы уже знаете.') },
+  { text: L("Body size is the most heritable trait. Breeding your biggest animals together works even if you don't know a single gene.", 'Вес тела — самый наследуемый признак. Скрещивайте самых крупных животных между собой — это работает, даже если вы не знаете ни одного гена.') },
+  { text: L('It is important to accumulate a lot of data for the later stages of the game. So before you slaughter an animal, it might be a good idea to sequence it first, just in case.', 'На поздних этапах игры очень пригодится много данных. Так что перед забоем животного неплохо бы его секвенировать. На всякий случай.') },
+  { text: L('Examining your storage before selling will help you understand which cows are worth breeding without paying for record-keeping.', 'Загляните на склад перед продажей — так вы поймёте, каких коров стоит разводить, не платя за ведение записей.') },
+  { text: L('Give your cows descriptive names. It helps a lot with navigating your herd.', 'Давайте коровам говорящие имена. Так гораздо проще ориентироваться в стаде.') },
+  { text: L('In some ways it is more important to know the genes of your bulls than of your cows. A single bull with great genes can spread them throughout your whole herd.', 'В каком-то смысле гены быков знать важнее, чем гены коров. Один бык с отличными генами может разнести их по всему стаду.') },
+  { text: L('If you can, try to avoid inbreeding. Gene guessing is easier when there is more genetic variation. Besides, inbred lines with lethal alleles produce more stillborn calves.', 'По возможности избегайте инбридинга. Гены угадывать проще, когда генетическое разнообразие больше. К тому же инбредные линии с летальными аллелями дают больше выкидышей.') },
+  { text: L('Guessing genes responsible for quantitative traits is hard. You will probably need the analyst for that!', 'Угадать гены количественных признаков трудно. Скорее всего, тут вам понадобится аналитик!') },
+  { text: L('It is possible to figure out lethal alleles on your own, but the analyst makes it much easier.', 'Летальные аллели можно вычислить и самому, но с аналитиком это гораздо проще.') },
+  { text: L('Use fences for grouping your animals. Best ones, worst ones, the ones you want to sequence... Use your imagination.', 'Используйте изгороди, чтобы делить животных на группы. Лучшие, худшие, те, кого пора секвенировать… Дайте волю фантазии.') },
+  { text: L('More animals usually make more money. But some cows eat more than they produce...', 'Больше животных — обычно больше денег. Но некоторые коровы съедают больше, чем приносят…') },
 ];
 
 /**
@@ -87,7 +95,15 @@ export function tipOrder(seed: number, pass: number): number[] {
 /** What the rooster says once every tip has been told. */
 export const NO_MORE_TIPS = L('I have no more tips for you.', 'Больше советов у меня нет.');
 
-/** The `n`th tip the rooster tells in a game (0 = the first), or null once they have all been told. */
-export function nthTip(seed: number, n: number): string | null {
-  return n < ROOSTER_TIPS.length ? ROOSTER_TIPS[tipOrder(seed, 0)[n]] : null;
+/**
+ * The next tip the rooster tells in a game on this level, looking from place `shown` of the game's shuffled order on
+ * (a tip that doesn't apply on the level is passed over), with the place after it; null once they have all been told.
+ */
+export function nextTip(seed: number, shown: number, level: Difficulty): { text: string; shown: number } | null {
+  const order = tipOrder(seed, 0);
+  for (let n = shown; n < order.length; n++) {
+    const tip = ROOSTER_TIPS[order[n]];
+    if (!tip.notOn?.includes(level)) return { text: tip.text, shown: n + 1 };
+  }
+  return null;
 }

@@ -370,7 +370,7 @@ export class MarketWindow {
   }
 
   close(): void {
-    this.animalsTab.stopNaming();
+    this.animalsTab.hide();
     this.dim.setVisible(false);
     this.root.setVisible(false);
     const done = this.lastChance?.onDone;
@@ -431,7 +431,7 @@ export class MarketWindow {
     }
     this.sellLayer.setVisible(this.tab === 'sell');
     for (const [key, page] of Object.entries(this.pages)) page.layer.setVisible(key === this.tab);
-    if (this.tab !== 'animals') this.animalsTab.stopNaming();
+    if (this.tab !== 'animals') this.animalsTab.hide();
     if (this.tab === 'sell') this.refreshSell();
     else {
       const page = this.pages[this.tab];

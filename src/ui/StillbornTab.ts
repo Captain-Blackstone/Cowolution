@@ -210,12 +210,16 @@ export class StillbornTab {
     // --- Which position? The parents' bases, lined up, and the homozygotes seen alive. ---
     const homo = this.homozygotes();
     const survival = new Set([...Array(NUM_LOCI).keys()].filter((l) => guesses.get(l).affects === 'calfSurvival'));
-    const loci = [...Array(NUM_LOCI).keys()];
+    // B.Sc.: what every position affects is known, so only the lethal genes' positions (calf survival) are compared
+    const lethalOnly = [...Array(NUM_LOCI).keys()].every((l) => guesses.known(l) !== null);
+    const loci = [...Array(NUM_LOCI).keys()].filter((l) => !lethalOnly || guesses.known(l) === 'calfSurvival');
     const baseHtml = (b: Base) => `<span class="still__b is-${b}">${b}</span>`;
     const rows = pairs
       .map((p) => {
         const key = pairKey(p.mother, p.father);
-        const pick = this.picks.get(key);
+        // a pick at a position not in the table (an older B.Sc. game) is left out
+        const saved = this.picks.get(key);
+        const pick = saved && loci.includes(saved.locus) ? saved : undefined;
         const parentRow = (id: number, first: boolean) =>
           loci
             .map((l) => {
@@ -280,6 +284,12 @@ export class StillbornTab {
           'нуклеотид встречается <b>дважды</b>. Наведите на столбец, чтобы проследить его. <b>Нажмите на клетку</b>, чтобы выбрать позицию как догадку для пары ' +
           '(ещё раз — отменить): у каждого нуклеотида родителей там появится своя кнопка <b>→ Догадки</b>. (Изредка телёнка губит новая мутация — тогда ни одна позиция не подходит.)</p>',
       ) +
+      (lethalOnly
+        ? L(
+            '<p class="still__intro">On this level what every position affects is known, so only the positions of the lethal genes are shown.</p>',
+            '<p class="still__intro">На этом уровне известно, на что влияет каждая позиция, поэтому показаны только позиции летальных генов.</p>',
+          )
+        : '') +
       `<table class="still__table"><thead><tr><th>${L('Pair', 'Пара')}</th>${head}<th>${L('Your guess', 'Ваша догадка')}</th></tr></thead>` +
       `<tbody>${rows}</tbody>` +
       `<tfoot>${homoRows}</tfoot></table>`;

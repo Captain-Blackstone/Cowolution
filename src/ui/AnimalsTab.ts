@@ -1,6 +1,5 @@
 import Phaser from 'phaser';
 import { ANIMALS_ON_OFFER, HUD_DEPTH, MAX_NAME_LENGTH } from '../config';
-import { coatLabel } from '../genetics/coat';
 import type { Genotype } from '../genetics/genome';
 import type { Phenotype } from '../genetics/traits';
 import { drawnSize, type Animal, type Sex } from '../objects/Animal';
@@ -33,9 +32,10 @@ export interface AnimalsTabOptions {
 
 interface Card {
   image: Phaser.GameObjects.Image;
+  /** The breed and sex ("Yaroslavl cow"); pointing at it shows what the breed is known for. */
   title: Phaser.GameObjects.Text;
-  /** What the animal's breed is known for (a hint at its strengths). */
-  known: Phaser.GameObjects.Text;
+  /** What the animal's breed is known for (a hint at its strengths), shown in a note over the title. */
+  known: string;
   info: Phaser.GameObjects.Text;
   price: Phaser.GameObjects.Text;
   buy: Phaser.GameObjects.Text;
@@ -50,6 +50,9 @@ interface Card {
 
 /** How long the Buy buttons wait after the animals change in front of the player. */
 const BUY_LOCK_MS = 1500;
+/** The breed note: room between its words and its edge, and the least room between it and the card's edge. */
+const NOTE_PAD = 6;
+const NOTE_MARGIN = 4;
 
 /** Market page selling a few adult cows and bulls; the offers change every few days (OFFER_DAYS). */
 export class AnimalsTab implements MarketPage {
@@ -58,6 +61,10 @@ export class AnimalsTab implements MarketPage {
   private readonly cards: Card[] = [];
   private readonly footer: Phaser.GameObjects.Text;
   private readonly message: Phaser.GameObjects.Text;
+  /** The note with what a breed is known for, under the title the pointer is on (one for all the cards). */
+  private readonly note: Phaser.GameObjects.Text;
+  /** The card whose note is showing, or null. */
+  private noteCard: Card | null = null;
   /** Buying waits until then (performance.now() ms) after the animals were replaced in front of the player. */
   private lockedUntil = 0;
   private messageTimer: number | undefined;
@@ -82,9 +89,12 @@ export class AnimalsTab implements MarketPage {
       const stage = scene.add.rectangle(x + 10, y + 10, cardW - 20, 110, 0xfaf6ed).setOrigin(0);
       const card: Card = {
         image: scene.add.image(x + cardW / 2, y + 100, 'milk').setOrigin(0.5, 0.9),
-        title: scene.add.text(x + 14, y + 126, '', { fontFamily: MARKET_FONT, fontSize: '19px', color: '#3e3733', fontStyle: 'bold' }),
-        known: scene.add.text(x + 14, y + 150, '', { fontFamily: MARKET_FONT, fontSize: '13px', color: '#7a5a44', fontStyle: 'italic' }),
-        info: scene.add.text(x + 14, y + 171, '', { fontFamily: MARKET_FONT, fontSize: '14px', color: '#514843', lineSpacing: 2 }),
+        title: scene.add
+          .text(x + 14, y + 126, '', { fontFamily: MARKET_FONT, fontSize: '19px', color: '#3e3733', fontStyle: 'bold' })
+          .setInteractive({ cursor: 'help' }),
+        known: '',
+        // a line lower than right under the title: the breed note shows there (the coat is seen in the picture)
+        info: scene.add.text(x + 14, y + 175, '', { fontFamily: MARKET_FONT, fontSize: '14px', color: '#514843', lineSpacing: 2 }),
         price: scene.add.text(x + 14, y + 228, '', { fontFamily: MARKET_FONT, fontSize: '18px', color: '#3e3733', fontStyle: 'bold' }),
         buy: marketButton(scene, x + cardW - 14, y + 226, L(' Buy ', ' Купить '), () => this.buy(card), true).setOrigin(1, 0),
         sold: scene.add
@@ -98,8 +108,12 @@ export class AnimalsTab implements MarketPage {
         w: cardW,
         offer: null,
       };
+      // What the breed is known for shows while the mouse is on the title; a finger taps the title to show or hide it.
+      card.title.on('pointerover', (p: Phaser.Input.Pointer) => !p.wasTouch && this.showNote(card));
+      card.title.on('pointerout', (p: Phaser.Input.Pointer) => !p.wasTouch && this.hideNote());
+      card.title.on('pointerdown', (p: Phaser.Input.Pointer) => p.wasTouch && (this.noteCard === card ? this.hideNote() : this.showNote(card)));
       this.cards.push(card);
-      items.push(bg, stage, card.image, card.title, card.known, card.info, card.price, card.buy, card.sold);
+      items.push(bg, stage, card.image, card.title, card.info, card.price, card.buy, card.sold);
     }
     this.message = scene.add
       .text(area.x + area.width / 2, area.y + cardH + 20, '', { fontFamily: MARKET_FONT, fontSize: '14px', color: '#b8422e', fontStyle: 'bold' })
@@ -107,7 +121,23 @@ export class AnimalsTab implements MarketPage {
     this.footer = scene.add
       .text(area.x + area.width / 2, area.y + cardH + 46, '', { fontFamily: MARKET_FONT, fontSize: '14px', color: '#514843' })
       .setOrigin(0.5, 0);
-    items.push(this.message, this.footer);
+    // one line, in the free line under the title: the longest notes take almost the card's whole width
+    this.note = scene.add
+      .text(0, 0, '', {
+        fontFamily: MARKET_FONT,
+        fontSize: '12px',
+        color: '#f9dfbc',
+        fontStyle: 'italic',
+        backgroundColor: '#5b3a28',
+        padding: { x: NOTE_PAD, y: 4 },
+        wordWrap: { width: cardW - 2 * NOTE_MARGIN - 2 * NOTE_PAD },
+      })
+      .setVisible(false);
+    // a tap anywhere else puts the note away
+    scene.input.on('pointerdown', (_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
+      if (this.noteCard && !over.includes(this.noteCard.title)) this.hideNote();
+    });
+    items.push(this.message, this.footer, this.note); // the note last, over the cards
     this.layer = scene.add.container(0, 0, items);
 
     const box = document.createElement('div');
@@ -139,13 +169,13 @@ export class AnimalsTab implements MarketPage {
       const offer = offers[i] ?? null;
       card.offer = offer;
       const visible = offer !== null;
-      for (const o of [card.image, card.title, card.known, card.info, card.price]) o.setVisible(visible);
+      for (const o of [card.image, card.title, card.info, card.price]) o.setVisible(visible);
       card.buy.setVisible(visible && !offer.sold);
       card.sold.setVisible(visible && offer.sold);
       if (!offer) return;
       const p = offer.phenotype;
       card.image.setTexture(cowTexture(this.scene, p.coatColor, offer.sex)).setScale(1.3 * drawnSize(p.bodySize));
-      // its breed (a hint at what it is good at), e.g. "Yaroslavl cow" / "known for rich, fatty milk"
+      // its breed (a hint at what it is good at), e.g. "Yaroslavl cow", with "known for rich, fatty milk" on pointing at it
       const breed = this.opts.breed(offer);
       card.title
         .setText(
@@ -157,16 +187,18 @@ export class AnimalsTab implements MarketPage {
         .setFontSize(19);
       const room = card.w - 28;
       for (let size = 18; card.title.width > room && size >= 13; size--) card.title.setFontSize(size);
-      card.known.setText(breed.known);
+      card.known = breed.known;
       const size = p.bodySize < 0.92 ? L('small', 'лёгкий') : p.bodySize > 1.08 ? L('large', 'тяжёлый') : L('medium', 'средний');
       card.info.setText(
         L(
-          `Coat: ${coatLabel(p.coatColor)}\nSize: ${size}\nAge: ${offer.ageDays} days`,
-          `Масть: ${coatLabel(p.coatColor)}\nВес тела: ${size}\nВозраст: ${offer.ageDays} ${plural(offer.ageDays, 'день', 'дня', 'дней')}`,
+          `Size: ${size}\nAge: ${offer.ageDays} days`,
+          `Вес тела: ${size}\nВозраст: ${offer.ageDays} ${plural(offer.ageDays, 'день', 'дня', 'дней')}`,
         ),
       );
       card.price.setText(L(`${offer.price} coins`, `${offer.price} ${plural(offer.price, 'монета', 'монеты', 'монет')}`));
     });
+    // A note that is showing follows its card (new animals have their own breed; an empty card has none).
+    if (this.noteCard) this.showNote(this.noteCard);
     // The card being named now shows a different animal (new offers): stop naming.
     if (this.naming && this.naming.card.offer !== this.naming.offer) this.stopNaming();
     if (this.naming) this.naming.card.price.setVisible(false);
@@ -194,6 +226,30 @@ export class AnimalsTab implements MarketPage {
         card.buy.setAlpha(1);
       }
     }, BUY_LOCK_MS);
+  }
+
+  /** Shows what the card's breed is known for, just under its title (nothing on an empty card). */
+  private showNote(card: Card): void {
+    if (!card.offer) {
+      this.hideNote();
+      return;
+    }
+    this.noteCard = card;
+    this.note.setText(card.known);
+    // the words line up with the title's (the note's padding sticks out to the left), unless that runs past the card
+    const x = Math.max(card.x + NOTE_MARGIN, Math.min(card.title.x - NOTE_PAD, card.x + card.w - NOTE_MARGIN - this.note.width));
+    this.note.setPosition(x, card.title.y + card.title.height + 2).setVisible(true);
+  }
+
+  private hideNote(): void {
+    this.noteCard = null;
+    this.note.setVisible(false);
+  }
+
+  /** Puts away the breed note and the name box. Called when the page or the market closes. */
+  hide(): void {
+    this.hideNote();
+    this.stopNaming();
   }
 
   /** A short line under the cards, cleared after a while. */
@@ -254,8 +310,8 @@ export class AnimalsTab implements MarketPage {
     this.stopNaming();
   }
 
-  /** Hides the name box (the name typed so far is already set). Called when the page or the market closes. */
-  stopNaming(): void {
+  /** Hides the name box (the name typed so far is already set). */
+  private stopNaming(): void {
     if (!this.naming) return;
     const { card } = this.naming;
     this.naming = null;

@@ -1,6 +1,7 @@
 import { L, count } from '../lang';
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, HUD_DEPTH } from '../config';
+import { difficulty } from '../difficulty';
 import { BASES, NUM_LOCI } from '../genetics/genome';
 import { AFFECTS_OPTIONS, effectOptions, type GeneGuesses } from '../guesses';
 import type { Animal } from '../objects/Animal';
@@ -29,6 +30,8 @@ export class SequencingDialog {
   private readonly grid: HTMLElement;
   private readonly summary: HTMLElement;
   private readonly confirm: HTMLButtonElement;
+  /** "Not guessed yet": hidden on the B.Sc. level, where what every position affects is known from the start. */
+  private readonly unknownButton: HTMLButtonElement;
   private readonly buttons: HTMLButtonElement[] = [];
   private animal: Animal | null = null;
   private known: ReadonlySet<number> = new Set();
@@ -70,6 +73,7 @@ export class SequencingDialog {
     this.grid = el.querySelector('.seq-dialog__grid')!;
     this.summary = el.querySelector('.seq-dialog__summary')!;
     this.confirm = el.querySelector('[data-action="go"]')!;
+    this.unknownButton = el.querySelector('[data-action="unknown"]')!;
 
     for (let i = 0; i < NUM_LOCI; i++) {
       const b = document.createElement('button');
@@ -87,7 +91,7 @@ export class SequencingDialog {
       for (let i = 0; i < NUM_LOCI; i++) this.selected.add(i);
       this.refresh();
     });
-    el.querySelector('[data-action="unknown"]')!.addEventListener('click', () => {
+    this.unknownButton.addEventListener('click', () => {
       this.selected.clear();
       for (let i = 0; i < NUM_LOCI; i++) if (!this.actions.guesses.get(i).affects) this.selected.add(i);
       this.refresh();
@@ -147,6 +151,8 @@ export class SequencingDialog {
     this.animal = animal;
     this.known = this.actions.knownLoci(animal);
     this.title.textContent = L(`Sequence DNA of ${animal.label}`, `Секвенировать ДНК: ${animal.label}`);
+    // B.Sc.: every position has its effect written in from the start, so this button would pick nothing
+    this.unknownButton.style.display = difficulty() === 'bsc' ? 'none' : '';
     this.dom.setVisible(true);
     this.refresh();
     setTimeout(() => this.confirm.focus({ preventScroll: true }), 0);
