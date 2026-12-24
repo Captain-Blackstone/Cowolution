@@ -55,6 +55,8 @@ export interface TutorialOptions {
   onEnd(action: string): void;
   /** ‹ Back on every card (not only after reading cards): a task card gone back to shows Next if its task is already done. */
   readonly backEverywhere?: boolean;
+  /** Called when the last card is reached (the part is done, whatever the player does next). */
+  onLastCard?(): void;
 }
 
 const CARD_W = 360;
@@ -175,6 +177,7 @@ export class Tutorial {
     this.progress.textContent = this.opts.label ? `${this.opts.label} · ${where}` : where;
     this.updateButtons();
     this.update();
+    if (i === this.steps.length - 1) this.opts.onLastCard?.();
   }
 
   /** Next: on reading steps, and on quiz steps once solved. Back: to a previous reading step. */

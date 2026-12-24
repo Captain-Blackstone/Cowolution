@@ -14,6 +14,7 @@ import { realToday } from '../calendar';
 import { seedFromString } from '../genetics/rng';
 import { START_PART_KEY, TUTORIAL_PARTS, type TutorialPart } from '../tutorial/parts';
 import { DIFFICULTIES, difficultyLabel, type Difficulty } from '../difficulty';
+import { AchievementsPanel } from '../ui/AchievementsPanel';
 
 /** Anything in the main menu that can be hidden while the save picker shows. */
 type MenuItem = { setVisible(visible: boolean): unknown };
@@ -166,14 +167,17 @@ export class MenuScene extends Phaser.Scene {
     // Main view: just the buttons. With a saved game, Continue comes first and opens the save picker.
     const games = savedGames();
     const main: MenuItem[] = [];
-    const top = games.length ? 240 : 270;
+    // one button under another (a little closer together with Continue, so the column still fits)
+    const step = games.length ? 64 : 72;
+    const top = games.length ? 236 : 262;
     if (games.length) main.push(this.button(GAME_WIDTH / 2, top, L('Continue', 'Продолжить'), '#4a3a2e', () => this.showSaves(main, games)));
-    const start = games.length ? top + 72 : top;
+    const start = games.length ? top + step : top;
     main.push(this.button(GAME_WIDTH / 2, start, games.length ? L('New game', 'Новая игра') : L('Start game', 'Начать игру'), '#c87a48', () => this.showDifficulty(main)));
-    main.push(this.button(GAME_WIDTH / 2, start + 72, L('Tutorial', 'Обучение'), '#c87a48', () => this.showTutorialParts(main)));
+    main.push(this.button(GAME_WIDTH / 2, start + step, L('Tutorial', 'Обучение'), '#c87a48', () => this.showTutorialParts(main)));
+    main.push(this.button(GAME_WIDTH / 2, start + 2 * step, L('Achievements', 'Достижения'), '#c87a48', () => this.showAchievements(main)));
     // About: contacts and thanks
-    main.push(this.button(GAME_WIDTH / 2, start + 144, L('About', 'Об игре'), '#9aa678', () => this.showAbout(main)));
-    main.push(...this.languageButtons(start + 216));
+    main.push(this.button(GAME_WIDTH / 2, start + 3 * step, L('About', 'Об игре'), '#9aa678', () => this.showAbout(main)));
+    main.push(...this.languageButtons(start + 4 * step));
     main.push(this.seedField());
     // the game's look: clay or the earlier painted design (switching reloads the page, which changes every picture)
     const design = currentDesign();
@@ -261,6 +265,16 @@ export class MenuScene extends Phaser.Scene {
         for (const b of main) b.setVisible(true);
       }, undefined, 160).setDepth(1001),
     );
+  }
+
+  /** Achievements: the ones earned and the rest, what each is for, saving them to a file and loading them back. */
+  private showAchievements(main: MenuItem[]): void {
+    for (const b of main) b.setVisible(false);
+    const panel = new AchievementsPanel(() => {
+      dom.destroy();
+      for (const b of main) b.setVisible(true);
+    });
+    const dom = this.add.dom(0, 0, panel.el).setOrigin(0).setDepth(2000);
   }
 
   /** New game: pick the level (B.Sc., M.Sc., Ph.D.: how much is known at the start), or Back. */

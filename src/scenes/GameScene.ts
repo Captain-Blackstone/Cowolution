@@ -2,7 +2,9 @@ import { gradeText } from '../meatGrade';
 import { L, RU, plural, count } from '../lang';
 import { clayText, startClayDom, startClayTips, type ClayText } from '../ui/clayText';
 import { startClaySelects } from '../ui/claySelect';
-import { BIG_HERD, BIG_HERD_TIP, COSTLY_STAFF_TIP, LATE_GAME_YEAR, NOT_ALL_GENES_TIP, FEW_ANIMALS, FEW_ANIMALS_TIP, MANY_BULLS, MANY_BULLS_TIP, type UrgentTip } from '../roosterTips';
+import { BIG_HERD, BIG_HERD_TIP, COSTLY_STAFF_TIP, LATE_GAME_YEAR, NOT_ALL_GENES_TIP, FEW_ANIMALS, FEW_ANIMALS_TIP, MANY_BULLS, MANY_BULLS_TIP, toldTips, type UrgentTip } from '../roosterTips';
+import { addPlayTime, noteTutorialPart, onAchievement } from '../achievements';
+import { AchievementTracker } from '../achievementTracker';
 import { HOTKEYS } from '../hotkeys';
 import { currentDesign, hasArt, loadArtImage } from '../art';
 import { ClayBirch, hasClayBirches } from '../objects/ClayBirch';
@@ -98,6 +100,7 @@ import { GuessDrafts } from '../ui/PositionEditor';
 import { StatsView, type StatsViewOptions } from '../ui/StatsView';
 import { StatsWindow } from '../ui/StatsWindow';
 import { Toast } from '../ui/Toast';
+import { AchievementToast } from '../ui/AchievementToast';
 import { MilkRecords } from '../milkRecords';
 import { coatLabel } from '../genetics/coat';
 import { Worker, type FeedSpot } from '../objects/Worker';
@@ -311,6 +314,10 @@ export class GameScene extends Phaser.Scene {
   private statsWindow!: StatsWindow;
   /** Short notices above every window (e.g. "saving" after a paper). */
   private toast!: Toast;
+  /** Watches this game for achievements (none are earned on a tutorial farm) … */
+  private achievements!: AchievementTracker;
+  /** … and shows the new ones. */
+  private achievementToast!: AchievementToast;
   private shownHayPrice = -1;
   /** Game time since the start (ms, follows game speed). */
   private gameTime = 0;
@@ -417,6 +424,7 @@ export class GameScene extends Phaser.Scene {
     if (this.saved) this.rng.setState(this.saved.rngState);
     // B.Sc.: what every position affects is known from the start (the gene guesses say so, and it can't be changed)
     if (difficulty() === 'bsc') this.geneGuesses.fixAffects([...Array(NUM_LOCI).keys()].map((i) => trueAffects(this.genetics, i)));
+    this.achievements = new AchievementTracker(!this.tutorialMode, this.genetics);
 
     this.bottles = this.add.group();
     this.fences = new Fences(this, this.pastureArea);
@@ -582,6 +590,7 @@ export class GameScene extends Phaser.Scene {
       coins: () => this.coins,
       onSell: (products, x, y) => this.sell(products, x, y),
       onProductsChange: (products) => {
+        this.achievements.storage(products);
         this.hud.setMilk(products.filter((p) => p.kind === 'milk').length);
         this.hud.setMeat(products.filter((p) => p.kind === 'meat').length);
       },
@@ -746,6 +755,9 @@ export class GameScene extends Phaser.Scene {
     );
     this.statsWindow = new StatsWindow(this, { ...this.statsOptions(), summary: () => this.endSummary() });
     this.toast = new Toast(this);
+    this.achievementToast = new AchievementToast(this);
+    const stopToasts = onAchievement((a) => this.achievementToast.show(a));
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, stopToasts);
     this.ledger.onChange(() => this.notebook.refreshFinances());
     this.animalPopup = new AnimalPopup(this, {
       records: (animal) => this.animalRecords(animal),
@@ -965,6 +977,9 @@ export class GameScene extends Phaser.Scene {
         return tips;
       },
     );
+    this.rooster.onTip = (id) => this.achievements.tips([id]);
+    if (this.saved) this.achievementsSoFar();
+    this.geneGuesses.onChange(() => this.achievements.guesses(difficulty(), this.geneGuesses.all()));
 
     // `import.meta.env.DEV` is false in production builds, so the debug module
     // is dropped from the bundle entirely, not just switched off.
@@ -973,6 +988,28 @@ export class GameScene extends Phaser.Scene {
         this.debug = new m.DebugTools(this, this.genetics, this.rng.seed);
       });
     }
+  }
+
+  /**
+   * A loaded game may have done already what some achievements ask (saved before there were achievements, or the
+   * browser's record of them was cleared since): look once.
+   */
+  private achievementsSoFar(): void {
+    const t = this.achievements;
+    t.sequenced(this.sequenceRecords.length);
+    t.papers(this.publications);
+    t.stillborn(this.crossings.filter((c) => c.stillborn).length);
+    const calves = new Map<number, number>();
+    for (const c of this.crossings) if (c.calf !== null) calves.set(c.father, (calves.get(c.father) ?? 0) + 1);
+    t.sireCalves(Math.max(0, ...calves.values()));
+    for (const a of this.animals) {
+      if (a.parents) t.bredAnimal(a);
+      if (a.parents && a.isAdult) t.grownUp(a);
+    }
+    t.herd(this.animals);
+    t.guesses(difficulty(), this.geneGuesses.all());
+    if (this.rooster) t.tips(toldTips(this.rng.seed, this.rooster.state.tipsShown, difficulty()));
+    t.finalSoFar(this.farmEvents.champion, this.farmEvents.finalTries, difficulty());
   }
 
   /** A fresh farm: no animals (or the tutorial's small herd). */
@@ -1232,6 +1269,7 @@ export class GameScene extends Phaser.Scene {
       rooster: this.rooster?.state,
       difficulty: savedLevel(),
       ...(this.references.length ? { references: this.references } : {}),
+      tally: this.achievements.tally,
     };
   }
 
@@ -1303,6 +1341,7 @@ export class GameScene extends Phaser.Scene {
     if (s.herdStats) this.herdStats.restore(s.herdStats);
     else this.herdStats.startAt(dateAt(s.gameTime).monthsSinceStart + 1);
     this.farmEvents.restore(s.events);
+    this.achievements.restore(s.tally, s.ledger.some(([, category, amount]) => category === 'animals' && amount < 0));
 
     // Older saves counted months as calendar year × 12 + month, with Year 1 starting on 1 April.
     this.paidMonth = s.start || s.calendar.paidMonth === -1 ? s.calendar.paidMonth : s.calendar.paidMonth - 15;
@@ -1331,6 +1370,9 @@ export class GameScene extends Phaser.Scene {
     this.updateCalendar();
     this.updateRentWarning();
     this.autosave();
+    this.achievements.coins(this.coins);
+    // real time on a farm (not while the page is hidden; a long frame, as when it comes back, counts as a short one)
+    if (!document.hidden) addPlayTime(Math.min(delta, 250));
     this.drawStatusBars();
     this.animalPopup.update();
     this.debug?.update();
@@ -1406,6 +1448,7 @@ export class GameScene extends Phaser.Scene {
     this.tutorial = new Tutorial(this, steps, {
       label: partLabel(part),
       backEverywhere: part === 'guessing',
+      onLastCard: () => noteTutorialPart(part),
       onEnd: (action) => {
         this.tutorial = null;
         this.setPaused(false);
@@ -2053,6 +2096,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.updateHayPrice(date);
     this.updateRent(date.day);
+    this.achievements.herd(this.animals);
     // no contests or other events on a tutorial farm
     if (!this.gameOver && !this.tutorialMode) this.farmEvents.onNewDay(date.day);
     this.newsPanel.refresh();
@@ -2214,6 +2258,9 @@ export class GameScene extends Phaser.Scene {
     if (this.showdown) return;
     const result = this.farmEvents.playFinal(cow, forced);
     if (!result) return;
+    // the achievements this brings wait until the show is over (they would give the result away)
+    this.achievementToast.hold();
+    this.achievements.final(result.won, this.farmEvents.finalTries, FarmEvents.yearOf(this.today), difficulty(), this.farmEvents.history);
     for (const w of this.windows()) if (w.isOpen) w.close();
     const wasPaused = clock.paused;
     this.setPaused(true);
@@ -2239,6 +2286,7 @@ export class GameScene extends Phaser.Scene {
       result,
       (action) => {
         this.showdown = null;
+        this.achievementToast.release();
         if (action === 'menu') window.location.reload();
         else this.setPaused(wasPaused);
       },
@@ -2325,6 +2373,7 @@ export class GameScene extends Phaser.Scene {
 
   private evict(): void {
     this.gameOver = true;
+    this.achievements.evicted();
     this.setPaused(true);
     this.addNews(L('The farm was lost over unpaid rent.', 'Ферму забрали за неуплату аренды.'));
     this.statsWindow.openEnd(
@@ -2454,6 +2503,7 @@ export class GameScene extends Phaser.Scene {
     this.book('animals', -offer.price);
     this.hud.setCoins(this.coins);
     offer.sold = true;
+    this.achievements.animalBought();
     // Arrives at the right-hand side of the pasture.
     const r = this.pastureRoam;
     return this.addAnimal(r.right - Phaser.Math.Between(0, 60), Phaser.Math.Between(r.top, r.bottom), offer.sex, offer.genotype, false, undefined, offer.phenotype, offer.ageDays);
@@ -2679,6 +2729,7 @@ export class GameScene extends Phaser.Scene {
       } else {
         this.floatText(w.x, w.y - 40, L(`${w.workerName} quit: no pay!`, `${w.workerName} уволилась: нечем платить!`), '#faf6ed', 15);
         this.fireWorker(w.id);
+        this.achievements.staffQuit();
       }
     }
     if (this.analyst) {
@@ -2690,6 +2741,7 @@ export class GameScene extends Phaser.Scene {
       } else {
         this.floatText(sprite.x, sprite.y - 40, L(`${name} quit: no pay!`, `${name} уволился: нечем платить!`), '#faf6ed', 15);
         this.fireAnalyst();
+        this.achievements.staffQuit();
       }
     }
     this.hud.setCoins(this.coins);
@@ -2714,6 +2766,7 @@ export class GameScene extends Phaser.Scene {
     bottle.disableInteractive();
     bottle.flyTo(this.hud.milkIcon.x, this.hud.milkIcon.y, () => this.market.add(bottle.milk));
     this.herdStats.countCarton();
+    this.achievements.milkCollected(bottle.milk);
     if (w.keepsRecords) {
       this.milkRecords.record(bottle.milk);
       this.notebook.refreshWorkerNotes();
@@ -2796,6 +2849,7 @@ export class GameScene extends Phaser.Scene {
       correct: guessIsCorrect(this.genetics, guess, locus),
     };
     this.publications.push(paper);
+    this.achievements.papers(this.publications);
     this.farmEvents.onPublish(locus, paper.affects, paper.correct);
     this.saveAfterPaper();
     return paper;
@@ -2989,6 +3043,7 @@ export class GameScene extends Phaser.Scene {
     for (const i of sample.loci) record.loci[i] = [c1[i], c2[i]];
     record.updated = ++this.sequencingUpdates;
     this.markSequenced();
+    this.achievements.sequenced(this.sequenceRecords.length);
 
     const name = this.nameOf(sample.animalId);
     this.floatText(this.sequencer.x, this.sequencer.y - 110, L(`DNA of ${name} sequenced`, `ДНК прочитана: ${name}`), '#faf6ed', 15);
@@ -3263,6 +3318,7 @@ export class GameScene extends Phaser.Scene {
         onGrownUp: (a) => {
           this.floatText(a.x, a.y - 40, L(`${a.label} grew up!`, `${a.label} ${a.sex === 'female' ? 'подросла' : 'подрос'}!`), '#faf6ed', 15);
           if (a.input) a.input.cursor = this.cursorOver(a); // grown up, it can be slaughtered now
+          this.achievements.grownUp(a);
         },
         onStarved: (a) => this.starve(a),
         onOldAge: (a) => {
@@ -3456,6 +3512,7 @@ export class GameScene extends Phaser.Scene {
     this.floatText(a.x, a.y - a.displayHeight - 8, L(`${a.label} died of hunger`, `${a.label} ${ruSex(a, 'умерла', 'умер')} от голода`), '#faf6ed', 16);
     this.leaveGrave(a, 'hunger');
     this.removeAnimal(a);
+    this.achievements.animalStarved();
   }
 
   /** A grave where an animal died (of hunger or old age), for GRAVE_DAYS game days. */
@@ -3526,6 +3583,7 @@ export class GameScene extends Phaser.Scene {
     const meat = butcher(a);
     this.meatQualitySeen.set(a.id, meat.quality);
     this.herdStats.countSlaughter(meat.quality);
+    this.achievements.slaughtered(a, meat);
     const { x, y } = { x: a.x, y: a.y - a.displayHeight / 2 };
     this.removeAnimal(a);
     this.floatText(x, y - 20, L(
@@ -3662,6 +3720,7 @@ export class GameScene extends Phaser.Scene {
     // Two copies of the recessive lethal allele: the calf doesn't survive.
     if (this.genetics.isLethal(genotype)) {
       if (crossingNow) crossingNow.stillborn = sex;
+      this.achievements.stillborn(this.crossings.filter((c) => c.stillborn).length);
       this.farmEvents.onBirth(false);
       this.herdStats.countBirth(false);
       this.notebook.refreshHistory();
@@ -3674,6 +3733,8 @@ export class GameScene extends Phaser.Scene {
     this.farmEvents.onBirth(true);
     this.herdStats.countBirth(true);
     if (crossingNow) crossingNow.calf = calf.id;
+    this.achievements.sireCalves(this.crossings.filter((c) => c.father === sire.id && c.calf !== null).length);
+    this.achievements.bredAnimal(calf);
     this.notebook.refreshHistory();
     const kind = sex === 'female' ? 'heifer' : 'bull';
     this.floatText(x, y - 40, L(`A ${kind} calf is born!`, sex === 'female' ? 'Родилась тёлочка!' : 'Родился бычок!'), '#e1bfa8', 16);
@@ -3759,6 +3820,7 @@ export class GameScene extends Phaser.Scene {
     this.bottles.remove(bottle);
     bottle.flyTo(this.hud.milkIcon.x, this.hud.milkIcon.y, () => this.market.add(bottle.milk));
     this.herdStats.countCarton();
+    this.achievements.milkCollected(bottle.milk);
     return true;
   }
 

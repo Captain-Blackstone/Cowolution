@@ -19,6 +19,7 @@ import type { RoosterState } from './objects/Rooster';
 import type { SavedLevel } from './difficulty';
 import type { ReferenceAnimal } from './referenceHerd';
 import type { SavedGrave } from './objects/Graves';
+import type { GameTally } from './achievementTracker';
 
 /** Bump when the format changes in a way older saves can't be read. */
 export const SAVE_VERSION = 4; // 2: the calendar runs 3× faster; 3: the books are kept per month; 4: monthly rent (older saves are converted on load)
@@ -102,6 +103,8 @@ export interface SaveData {
   /** The M.Sc. level's records of the university's top animals (missing: none). */
   readonly references?: readonly ReferenceAnimal[];
   readonly calendar: { paidMonth: number; hayPrice: number; rentPaidMonth: number; rentOverdue: { amount: number; deadline: number } | null };
+  /** What the achievements count in this game that the game doesn't keep anyway (missing in older saves). */
+  readonly tally?: GameTally;
 }
 
 /** The game saved in a slot, or null if there is none (or it can't be read). */

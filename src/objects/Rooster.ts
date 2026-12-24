@@ -88,6 +88,8 @@ export class Rooster {
   private beakTimer = 0;
   private wakeDay: number;
   private tipsShown: number;
+  /** Called with a tip's id each time he tells one of his shuffled tips (for the achievements). */
+  onTip: ((id: string) => void) | null = null;
   private readonly told: Set<string>;
   private sway: Phaser.Tweens.Tween | null = null;
   private readonly baseY: number;
@@ -252,7 +254,10 @@ export class Rooster {
       // each shuffled tip once (none that doesn't apply on the level); after the last one, he says so (and keeps saying it)
       const next = nextTip(this.seed, this.tipsShown, difficulty());
       tip = next?.text ?? NO_MORE_TIPS;
-      if (next) this.tipsShown = next.shown;
+      if (next) {
+        this.tipsShown = next.shown;
+        this.onTip?.(next.id);
+      }
     }
     this.talkLeft = TIP_MS;
     this.beakTimer = 0;

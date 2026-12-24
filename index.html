@@ -694,6 +694,51 @@
       .toast { padding: 8px 18px; border-radius: 18px; background: #4a3a2e; color: #faf6ed; font: bold 14px Arial, sans-serif;
         box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); white-space: nowrap; transition: opacity 0.3s; }
       .toast.is-leaving { opacity: 0; }
+      /* ===== Achievements: the menu's panel (src/ui/AchievementsPanel.ts) and the farm's notice (src/ui/AchievementToast.ts) ===== */
+      .ach { position: relative; background: rgba(30, 20, 12, 0.5); font-family: Georgia, 'Times New Roman', serif; color: #4a3226; }
+      .ach__paper { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 760px; box-sizing: border-box;
+        display: flex; flex-direction: column; gap: 9px; padding: 14px 22px 12px; background: #faf6ed; border-radius: 16px;
+        box-shadow: 0 10px 28px rgba(40, 26, 16, 0.45); }
+      body:not(.design-painted) .ach__paper { background: url('/art/clay-cream.png') padding-box, #684036 url('/art/felt.png') border-box;
+        border: 7px solid transparent; border-radius: 20px;
+        box-shadow: 0 10px 28px rgba(40, 26, 16, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.6), inset 0 -4px 10px rgba(90, 60, 35, 0.22); }
+      .ach__head { display: flex; align-items: baseline; justify-content: space-between; padding: 0 4px; }
+      .ach__title { font-size: 26px; font-weight: bold; color: #5a3424; }
+      .ach__count { font-size: 15px; color: #6e4e3c; }
+      .ach__grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 12px; width: 644px; margin: 0 auto; }
+      .ach__item { width: 70px; height: 70px; padding: 0; border: none; border-radius: 50%; background: none; cursor: pointer;
+        transition: transform 0.12s; -webkit-tap-highlight-color: transparent; }
+      .ach__item img { width: 70px; height: 70px; display: block; pointer-events: none; }
+      .ach__item:not(.is-earned) img { filter: grayscale(1) contrast(0.7) brightness(1.15); opacity: 0.42; }
+      .ach__item:hover, .ach__item.is-selected { transform: scale(1.1); }
+      .ach__item:focus { outline: none; }
+      .ach__item:focus-visible, .ach__item.is-selected { box-shadow: 0 0 0 3px #e0a63c; }
+      /* a fixed height (the longest text takes three lines), so the panel doesn't change size under the pointer */
+      .ach__info { height: 88px; box-sizing: border-box; padding: 7px 12px; border-radius: 10px; background: rgba(255, 251, 242, 0.55);
+        box-shadow: inset 0 1px 4px rgba(90, 60, 35, 0.2); overflow: hidden; }
+      .ach__hint { color: #7a6250; font-style: italic; font-size: 14px; line-height: 74px; text-align: center; }
+      .ach__top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+      .ach__name { font-weight: bold; font-size: 17px; color: #5a3424; }
+      .ach__text { font-size: 14px; line-height: 1.3; margin-top: 2px; }
+      .ach__when { flex: none; font-size: 13px; color: #8a7462; font-style: italic; }
+      .ach__info.is-earned .ach__when { color: #4e7a3a; }
+      .ach__note { margin: 0; font-size: 12.5px; line-height: 1.3; color: #6e5848; text-align: center; text-wrap: balance; }
+      .ach__buttons { display: flex; justify-content: center; gap: 12px; }
+      .ach__buttons button { font: bold 16px Georgia, 'Times New Roman', serif; padding: 9px 18px; border: none; border-radius: 14px;
+        background: #684036 url('/art/felt.png') repeat; color: #f9dfbc; cursor: pointer; box-shadow: 0 3px 0 #3e2418; }
+      .ach__buttons button:hover { filter: brightness(1.15); }
+      .ach__buttons button:active { transform: translateY(2px); box-shadow: 0 1px 0 #3e2418; }
+      .ach__status { min-height: 17px; font-size: 13.5px; text-align: center; color: #5a3424; }
+      body.design-painted .ach__buttons button { background: #5b3a28 url('/art-painted/wood-strip.png') center / 100% 100%; }
+      .ach-toast { display: inline-flex; align-items: center; gap: 12px; text-align: left; padding: 7px 22px 7px 8px; border-radius: 40px;
+        background: #684036 url('/art/felt.png') repeat; color: #f9dfbc; font-family: Georgia, 'Times New Roman', serif;
+        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4); white-space: nowrap; animation: ach-in 0.4s ease-out; transition: opacity 0.4s, transform 0.4s; }
+      .ach-toast img { width: 56px; height: 56px; display: block; }
+      .ach-toast__head { font-size: 13px; color: #e8c9a0; }
+      .ach-toast__name { font-size: 19px; font-weight: bold; }
+      .ach-toast.is-leaving { opacity: 0; transform: translateY(10px); }
+      @keyframes ach-in { from { opacity: 0; transform: translateY(12px) scale(0.96); } to { opacity: 1; transform: none; } }
+      body.design-painted .ach-toast { background: #5b3a28 url('/art-painted/wood-strip.png') center / 100% 100%; }
       .statswin { position: relative; background: rgba(0, 0, 0, 0.55); }
       .statswin__paper { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 900px; height: 600px; box-sizing: border-box;
         display: flex; flex-direction: column; gap: 6px; padding: 14px 18px; background: #faf6ed; border-radius: 14px;
