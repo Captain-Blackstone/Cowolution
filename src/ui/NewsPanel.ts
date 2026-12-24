@@ -327,7 +327,35 @@ export class NewsPanel {
         .map((n) => `<li><span>${esc(n.date)}</span> ${esc(n.text)}</li>`)
         .join('')}</ul></section>`);
     }
+    // The panel is redrawn on every change (each day, each tick of a checkbox). The contest's list of animals keeps
+    // its own scroll: while it holds the same animals, the list already on screen stays (only its ticks change), so
+    // it doesn't jump back to the top; the panel keeps its scroll too, and the checkbox in use keeps the focus.
+    const oldList = this.body.querySelector<HTMLElement>('.news__animals');
+    const focused = oldList?.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
+    const scroll = this.body.scrollTop;
+    const listScroll = oldList?.scrollTop ?? 0; // a list taken out of the page can lose its scroll: put it back after
     this.body.innerHTML = parts.join('');
+    const newList = this.body.querySelector<HTMLElement>('.news__animals');
+    if (oldList && newList) {
+      if (oldList.dataset.key === newList.dataset.key) {
+        newList.replaceWith(oldList);
+        oldList.scrollTop = listScroll;
+        this.syncTicks(oldList);
+        focused?.focus({ preventScroll: true });
+      } else newList.scrollTop = listScroll;
+    }
+    this.body.scrollTop = scroll;
+  }
+
+  /** Ticks the chosen animals in a contest list (and greys out the rest once enough are chosen). */
+  private syncTicks(list: HTMLElement): void {
+    const full = this.chosen.size >= Number(list.dataset.pick);
+    for (const box of list.querySelectorAll<HTMLInputElement>('input[data-animal]')) {
+      const chosen = this.chosen.has(Number(box.dataset.animal));
+      box.checked = chosen;
+      box.disabled = !chosen && full;
+      box.closest('.news__animal')?.classList.toggle('is-chosen', chosen);
+    }
   }
 
   /** The drawn gold cup in the championship's heading. */
@@ -411,7 +439,7 @@ export class NewsPanel {
         `Choose ${esc(c.what)} to ${c.showOnly ? 'show' : 'send'} (${this.chosen.size}/${c.pick} chosen)${fee ? ` · entry fee ${fee} coins` : ''}:`,
         `Выберите ${esc(c.what)}, чтобы ${c.showOnly ? 'показать' : 'отправить'} судьям (выбрано ${this.chosen.size}/${c.pick})${fee ? ` · взнос ${coins(fee)}` : ''}:`,
       )}</div>
-      <div class="news__animals">${rows || `<i>${L('No animals here meet the requirement yet.', 'Подходящих животных пока нет.')}</i>`}</div>
+      <div class="news__animals" data-key="${animals.map((a) => a.id).join(',')}" data-pick="${c.pick}">${rows || `<i>${L('No animals here meet the requirement yet.', 'Подходящих животных пока нет.')}</i>`}</div>
       <button type="button" data-action="send" class="news__primary" ${ready ? '' : 'disabled'}>${c.showOnly ? L('Show to the judges', 'Показать судьям') : L('Send to the judges', 'Отправить судьям')}</button>
       ${this.verdict.length ? `<div class="news__verdict">${this.verdict.map(rich).join('<br>')}</div>` : ''}
     </div>`;
