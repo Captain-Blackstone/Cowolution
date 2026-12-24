@@ -694,42 +694,44 @@
       .toast { padding: 8px 18px; border-radius: 18px; background: #4a3a2e; color: #faf6ed; font: bold 14px Arial, sans-serif;
         box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); white-space: nowrap; transition: opacity 0.3s; }
       .toast.is-leaving { opacity: 0; }
-      /* ===== Achievements: the menu's panel (src/ui/AchievementsPanel.ts) and the farm's notice (src/ui/AchievementToast.ts) ===== */
-      .ach { position: relative; background: rgba(30, 20, 12, 0.5); font-family: Georgia, 'Times New Roman', serif; color: #4a3226; }
-      .ach__paper { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 760px; box-sizing: border-box;
-        display: flex; flex-direction: column; gap: 9px; padding: 14px 22px 12px; background: #faf6ed; border-radius: 16px;
-        box-shadow: 0 10px 28px rgba(40, 26, 16, 0.45); }
-      body:not(.design-painted) .ach__paper { background: url('/art/clay-cream.png') padding-box, #684036 url('/art/felt.png') border-box;
+      /* ===== Achievements: the main menu's corner (src/ui/AchievementsCorner.ts) and the farm's notice (src/ui/AchievementToast.ts) ===== */
+      .ach-corner { position: relative; font-family: Georgia, 'Times New Roman', serif; }
+      .ach-corner__row { display: flex; align-items: center; }
+      /* Save and Load: small plates like the menu's buttons, in clay letters */
+      .ach-corner__button { display: inline-flex; align-items: center; justify-content: center; width: 114px; height: 34px; margin-right: 6px; padding: 0;
+        font: bold 14px Georgia, 'Times New Roman', serif; color: #f9dfbc; border: none; cursor: pointer;
+        background: url('/art/board-menu-short.png') center / 100% 100% no-repeat; transition: transform 0.1s; }
+      .ach-corner__button:hover { transform: scale(1.05); filter: brightness(1.12) sepia(0.15); }
+      .ach-corner__button:active { transform: scale(0.97); }
+      body.design-painted .ach-corner__button { background-image: url('/art-painted/board-menu-short.png'); }
+      .ach-corner__badges { display: flex; gap: 4px; margin-left: 4px; }
+      /* the badges that don't fit on the first row: a column under the buttons, left of the title */
+      .ach-corner__more { display: grid; grid-template-columns: repeat(3, 36px); gap: 4px; margin-top: 6px; width: max-content; }
+      .ach-corner__more:empty { display: none; }
+      .ach-corner__badge { width: 36px; height: 36px; padding: 0; border: none; border-radius: 50%; background: none; cursor: pointer;
+        filter: drop-shadow(0 2px 2px rgba(40, 26, 16, 0.35)); transition: transform 0.1s; -webkit-tap-highlight-color: transparent; }
+      .ach-corner__badge img { width: 36px; height: 36px; display: block; pointer-events: none; }
+      .ach-corner__badge:hover { transform: scale(1.18); }
+      .ach-corner__status { position: absolute; left: 0; top: 42px; padding: 4px 10px; border-radius: 10px; white-space: nowrap;
+        font-size: 13px; color: #f9dfbc; background: #684036 url('/art/felt.png') repeat; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
+        pointer-events: none; opacity: 0; transition: opacity 0.3s; }
+      .ach-corner__status.is-shown { opacity: 1; }
+      /* the big card of the badge pointed at, in the middle of the screen (left/top are set to the middle by the code) */
+      .ach-card { position: absolute; transform: translate(-50%, -50%); width: 380px; box-sizing: border-box; padding: 16px 22px 14px;
+        display: none; flex-direction: column; align-items: center; gap: 8px; text-align: center; color: #4a3226; pointer-events: none;
+        background: #faf6ed; border-radius: 16px; box-shadow: 0 10px 28px rgba(40, 26, 16, 0.45); z-index: 5; }
+      .ach-card.is-shown { display: flex; }
+      body:not(.design-painted) .ach-card { background: url('/art/clay-cream.png') padding-box, #684036 url('/art/felt.png') border-box;
         border: 7px solid transparent; border-radius: 20px;
         box-shadow: 0 10px 28px rgba(40, 26, 16, 0.45), inset 0 2px 0 rgba(255, 255, 255, 0.6), inset 0 -4px 10px rgba(90, 60, 35, 0.22); }
-      .ach__head { display: flex; align-items: baseline; justify-content: space-between; padding: 0 4px; }
-      .ach__title { font-size: 26px; font-weight: bold; color: #5a3424; }
-      .ach__count { font-size: 15px; color: #6e4e3c; }
-      .ach__grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 12px; width: 644px; margin: 0 auto; }
-      .ach__item { width: 70px; height: 70px; padding: 0; border: none; border-radius: 50%; background: none; cursor: pointer;
-        transition: transform 0.12s; -webkit-tap-highlight-color: transparent; }
-      .ach__item img { width: 70px; height: 70px; display: block; pointer-events: none; }
-      .ach__item:not(.is-earned) img { filter: grayscale(1) contrast(0.7) brightness(1.15); opacity: 0.42; }
-      .ach__item:hover, .ach__item.is-selected { transform: scale(1.1); }
-      .ach__item:focus { outline: none; }
-      .ach__item:focus-visible, .ach__item.is-selected { box-shadow: 0 0 0 3px #e0a63c; }
-      /* a fixed height (the longest text takes three lines), so the panel doesn't change size under the pointer */
-      .ach__info { height: 88px; box-sizing: border-box; padding: 7px 12px; border-radius: 10px; background: rgba(255, 251, 242, 0.55);
-        box-shadow: inset 0 1px 4px rgba(90, 60, 35, 0.2); overflow: hidden; }
-      .ach__hint { color: #7a6250; font-style: italic; font-size: 14px; line-height: 74px; text-align: center; }
-      .ach__top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-      .ach__name { font-weight: bold; font-size: 17px; color: #5a3424; }
-      .ach__text { font-size: 14px; line-height: 1.3; margin-top: 2px; }
-      .ach__when { flex: none; font-size: 13px; color: #8a7462; font-style: italic; }
-      .ach__info.is-earned .ach__when { color: #4e7a3a; }
-      .ach__note { margin: 0; font-size: 12.5px; line-height: 1.3; color: #6e5848; text-align: center; text-wrap: balance; }
-      .ach__buttons { display: flex; justify-content: center; gap: 12px; }
-      .ach__buttons button { font: bold 16px Georgia, 'Times New Roman', serif; padding: 9px 18px; border: none; border-radius: 14px;
-        background: #684036 url('/art/felt.png') repeat; color: #f9dfbc; cursor: pointer; box-shadow: 0 3px 0 #3e2418; }
-      .ach__buttons button:hover { filter: brightness(1.15); }
-      .ach__buttons button:active { transform: translateY(2px); box-shadow: 0 1px 0 #3e2418; }
-      .ach__status { min-height: 17px; font-size: 13.5px; text-align: center; color: #5a3424; }
-      body.design-painted .ach__buttons button { background: #5b3a28 url('/art-painted/wood-strip.png') center / 100% 100%; }
+      .ach-card__picture { width: 180px; height: 180px; display: block; }
+      .ach-card__name { display: inline-block; max-width: 100%; box-sizing: border-box; font-size: 20px; font-weight: bold; color: #f9dfbc;
+        padding: 3px 14px 4px; border-radius: 8px; background: #684036 url('/art/felt.png') repeat;
+        box-shadow: 0 2px 0 #4a2c1a, inset 0 0 0 1.5px rgba(40, 20, 10, 0.55); }
+      body:not(.design-painted) .ach-card__name { padding-top: 6px; padding-bottom: 2px; }
+      body.design-painted .ach-card__name { background: #70402a url('/art-painted/wood-strip.png') center / 100% 100%; }
+      .ach-card__text { font-size: 15px; line-height: 1.35; }
+      .ach-card__when { font-size: 13px; font-style: italic; color: #4e7a3a; }
       .ach-toast { display: inline-flex; align-items: center; gap: 12px; text-align: left; padding: 7px 22px 7px 8px; border-radius: 40px;
         background: #684036 url('/art/felt.png') repeat; color: #f9dfbc; font-family: Georgia, 'Times New Roman', serif;
         box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4); white-space: nowrap; animation: ach-in 0.4s ease-out; transition: opacity 0.4s, transform 0.4s; }

@@ -46,6 +46,8 @@ const CLAY_DOM = [
   '.animal-card kbd',
   // the championship's title (on a felt strip, like the windows' titles)
   'body:not(.design-painted) .sd__title',
+  // the main menu's achievements corner: its buttons, and the name on the big card
+  '.ach-corner__button', '.ach-card__name',
 ].join(', ');
 
 interface Glyph { x: number; y: number; width: number; height: number; xOffset: number; yOffset: number; xAdvance: number }
