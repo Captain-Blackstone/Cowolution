@@ -9,11 +9,12 @@ export const CORNER_Y = 12;
 const ROW_RIGHT = 756;
 const BADGE = 36;
 const GAP = 4;
-/** The two buttons with their margins, and the badges' own margin (as in the CSS). */
-const BUTTONS_W = 2 * (114 + 6) + 4;
+/** The two round buttons with their margins, and the badges' own margin (as in the CSS). */
+const BUTTONS_W = 2 * (36 + 4) + 6;
 
 /**
- * The main menu's top-left corner: Save and Load achievements (a file; what they do is said on hover), and the
+ * The main menu's top-left corner: Save and Load achievements (round buttons with an arrow down into a tray and up out
+ * of it; what they do is said on hover: a file), and the
  * achievements earned so far as small badges, the newest first (those that don't fit on the first row go on in a
  * column under the buttons, left of the title). Pointing at a badge (or tapping it) shows it big in the middle of the
  * screen with what it was for. The rest aren't shown at all: they are a surprise.
@@ -37,14 +38,14 @@ export class AchievementsCorner {
     root.className = 'ach-corner';
     root.innerHTML = `
       <div class="ach-corner__row">
-        <button type="button" class="ach-corner__button" data-action="save" title="${L(
+        <button type="button" class="ach-corner__button ach-corner__button--save" data-action="save" aria-label="${L('Save achievements', 'Сохранить достижения')}" title="${L(
           "Save your achievements to a file. Browsers can clear them after a while (Safari, after a week away from the game), and the file brings them back.",
           'Сохранить достижения в файл. Браузер может со временем стереть их (Safari — если неделю не заходить в игру), а из файла их можно вернуть.',
-        )}">${L('Save', 'Сохранить')}</button>
-        <button type="button" class="ach-corner__button" data-action="load" title="${L(
+        )}"></button>
+        <button type="button" class="ach-corner__button ach-corner__button--load" data-action="load" aria-label="${L('Load achievements', 'Загрузить достижения')}" title="${L(
           'Load achievements from a saved file. The ones you have stay.',
           'Загрузить достижения из сохранённого файла. Те, что уже есть, не пропадут.',
-        )}">${L('Load', 'Загрузить')}</button>
+        )}"></button>
         <div class="ach-corner__badges"></div>
       </div>
       <div class="ach-corner__more"></div>

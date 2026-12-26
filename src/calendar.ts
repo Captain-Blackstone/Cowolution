@@ -52,11 +52,15 @@ export function startDate(): StartDate {
 
 /** In-game date after `gameTime` ms of game time (one day is DAY_MS). */
 export function dateAt(gameTime: number): GameDate {
-  const day = Math.floor(gameTime / DAY_MS) + 1;
-  let month = start.month;
+  return dateOn(Math.floor(gameTime / DAY_MS) + 1);
+}
+
+/** The date on game day `day` (1 = the first) of a game that started on `from` (the current game's unless given). */
+export function dateOn(day: number, from: StartDate = start): GameDate {
+  let month = from.month;
   let monthsSinceStart = 0;
   // Days to move forward from the start date, a whole month at a time.
-  let dayOfMonth = start.day + day - 1;
+  let dayOfMonth = from.day + day - 1;
   while (dayOfMonth > MONTH_DAYS[month]) {
     dayOfMonth -= MONTH_DAYS[month];
     month = (month + 1) % 12;

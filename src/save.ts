@@ -1,4 +1,4 @@
-import { monthOfDay, OLD_START_DATE, type StartDate } from './calendar';
+import { dateOn, formatDate, monthOfDay, OLD_START_DATE, type StartDate } from './calendar';
 import type { SavedHerdStats } from './herdStats';
 import { CALENDAR_SPEEDUP, RENT_GRACE_DAYS } from './config';
 import type { SavedFarmEvents } from './farmEvents';
@@ -199,6 +199,14 @@ export function writeSave(data: SaveData, slot: SaveSlot = 'manual'): string | n
   } catch (e) {
     return e instanceof Error ? e.message : 'the browser refused to store it';
   }
+}
+
+/**
+ * The date the saved game had got to, in the language the game is in now (the save's own `date` is written in the
+ * language it was saved in).
+ */
+export function saveDateText(s: SaveData): string {
+  return formatDate(dateOn(s.day, s.start ?? OLD_START_DATE));
 }
 
 /** Both slots that hold a game, the most recently saved first. */

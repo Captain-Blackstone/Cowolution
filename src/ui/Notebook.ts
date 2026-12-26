@@ -11,6 +11,7 @@ import type { StillbornTab } from './StillbornTab';
 import { animalTexts, fitPedigreeNames, relativesOf, renderPedigree, type BreedingHistory } from './Pedigree';
 import { isTextEntry, keepKeyInWindow } from './keys';
 import { L } from '../lang';
+import { dateOn, formatDate } from '../calendar';
 
 type NotebookTab = 'notes' | 'history' | 'stillborns' | 'genes' | 'workers' | 'finances' | 'stats';
 
@@ -287,7 +288,7 @@ export class Notebook {
           .reverse()
           .map(
             (p) =>
-              `<span class="${p.correct ? 'is-yes' : 'is-no'}" title="${p.date}">${p.correct ? '✓' : '✗'} ${p.locus + 1}: ${paperTopic(p.affects)}</span>`,
+              `<span class="${p.correct ? 'is-yes' : 'is-no'}" title="${p.day ? formatDate(dateOn(p.day)) : p.date}">${p.correct ? '✓' : '✗'} ${p.locus + 1}: ${paperTopic(p.affects)}</span>`,
           )
           .join(' ')
       : '';

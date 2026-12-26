@@ -697,14 +697,18 @@
       /* ===== Achievements: the main menu's corner (src/ui/AchievementsCorner.ts) and the farm's notice (src/ui/AchievementToast.ts) ===== */
       .ach-corner { position: relative; font-family: Georgia, 'Times New Roman', serif; }
       .ach-corner__row { display: flex; align-items: center; }
-      /* Save and Load: small plates like the menu's buttons, in clay letters */
-      .ach-corner__button { display: inline-flex; align-items: center; justify-content: center; width: 114px; height: 34px; margin-right: 6px; padding: 0;
-        font: bold 14px Georgia, 'Times New Roman', serif; color: #f9dfbc; border: none; cursor: pointer;
-        background: url('/art/board-menu-short.png') center / 100% 100% no-repeat; transition: transform 0.1s; }
-      .ach-corner__button:hover { transform: scale(1.05); filter: brightness(1.12) sepia(0.15); }
-      .ach-corner__button:active { transform: scale(0.97); }
-      body.design-painted .ach-corner__button { background-image: url('/art-painted/board-menu-short.png'); }
-      .ach-corner__badges { display: flex; gap: 4px; margin-left: 4px; }
+      /* Save and Load: round buttons like the farm's (an arrow down into a tray, and up out of it) */
+      .ach-corner__button { position: relative; width: 36px; height: 36px; margin-right: 4px; padding: 0; border: none; cursor: pointer;
+        background: url('/art/btn-round.png') center / 100% 100% no-repeat; transition: transform 0.1s; }
+      .ach-corner__button::after { content: ''; position: absolute; inset: 7px; background: center / contain no-repeat; }
+      .ach-corner__button--save::after { background-image: url('/art/glyph-download.png'); }
+      .ach-corner__button--load::after { background-image: url('/art/glyph-upload.png'); }
+      .ach-corner__button:hover { transform: scale(1.1); filter: brightness(1.12); }
+      .ach-corner__button:active { transform: scale(0.95); }
+      body.design-painted .ach-corner__button { background-image: url('/art-painted/btn-round.png'); }
+      body.design-painted .ach-corner__button--save::after { background-image: url('/art-painted/glyph-download.png'); }
+      body.design-painted .ach-corner__button--load::after { background-image: url('/art-painted/glyph-upload.png'); }
+      .ach-corner__badges { display: flex; gap: 4px; margin-left: 6px; }
       /* the badges that don't fit on the first row: a column under the buttons, left of the title */
       .ach-corner__more { display: grid; grid-template-columns: repeat(3, 36px); gap: 4px; margin-top: 6px; width: max-content; }
       .ach-corner__more:empty { display: none; }

@@ -15,7 +15,10 @@ const NEUTRAL_SHARE = 0.1;
 
 /** One published paper (about one position) and the referees' verdict. */
 export interface Publication {
+  /** When it came out, as written in the language of the time … */
   readonly date: string;
+  /** … and the game day (to write the date in the language of now; missing in papers from older versions). */
+  readonly day?: number;
   /** The position (0-based). */
   readonly locus: number;
   /** What the paper said the position affects (an `affects` value). */

@@ -2844,6 +2844,7 @@ export class GameScene extends Phaser.Scene {
     this.addCoins(-PUBLISH_COST, 'papers');
     const paper: Publication = {
       date: formatDate(dateAt(this.gameTime)),
+      day: this.today,
       locus,
       affects: guess.affects,
       correct: guessIsCorrect(this.genetics, guess, locus),

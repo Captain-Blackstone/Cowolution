@@ -3,7 +3,7 @@ import { CLAY_FONT, clayText, hasClayFont, startClayDom, startClayTips, type Cla
 import { ClayBirch, hasClayBirches } from '../objects/ClayBirch';
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH, RENDER_SCALE } from '../config';
-import { deleteSave, savedGames, type SaveData, type SaveSlot } from '../save';
+import { deleteSave, saveDateText, savedGames, type SaveData, type SaveSlot } from '../save';
 import { cowTexture, createTextures } from '../textures';
 import { css, PALETTE } from '../palette';
 import { drawBirch } from '../objects/Birch';
@@ -315,7 +315,7 @@ export class MenuScene extends Phaser.Scene {
     games.forEach((g, i) => {
       const y = 240 + i * 82;
       const name = g.slot === 'auto' ? L('Autosave', 'Автосохранение') : L('Your save', 'Ваше сохранение');
-      picker.push(this.button(GAME_WIDTH / 2, y, name, '#4a3a2e', () => this.continueGame(g.save), `${g.save.date} · ${difficultyLabel(g.save.difficulty)}`));
+      picker.push(this.button(GAME_WIDTH / 2, y, name, '#4a3a2e', () => this.continueGame(g.save), `${saveDateText(g.save)} · ${difficultyLabel(g.save.difficulty)}`));
       // ✕ next to it: delete this save (asks first)
       picker.push(
         this.roundButton(GAME_WIDTH / 2 + 170 + 30, y, '✕', L(`Delete ${name.toLowerCase()}`, `Удалить ${name.toLowerCase()}`), () => {
@@ -348,7 +348,7 @@ export class MenuScene extends Phaser.Scene {
         .text(GAME_WIDTH / 2, 240, L(`Delete ${name.toLowerCase()}?`, `Удалить ${name.toLowerCase()}?`), { fontFamily: FONT, fontSize: '22px', color: css(PALETTE.ink), fontStyle: 'bold' })
         .setOrigin(0.5),
       this.add
-        .text(GAME_WIDTH / 2, 272, `${g.save.date}\n${L("This can't be undone.", 'Это нельзя отменить.')}`, { fontFamily: FONT, fontSize: '14px', color: css(PALETTE.ink), align: 'center' })
+        .text(GAME_WIDTH / 2, 272, `${saveDateText(g.save)}\n${L("This can't be undone.", 'Это нельзя отменить.')}`, { fontFamily: FONT, fontSize: '14px', color: css(PALETTE.ink), align: 'center' })
         .setOrigin(0.5),
     );
     const done = () => parts.forEach((p) => p.destroy());
