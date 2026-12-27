@@ -201,7 +201,7 @@ export class Hud {
     const coins = new Tag(scene, cx, cw, actions.onOpenMarket, 'plate-coins');
     this.coinIcon = clay ? this.fit(cx + 20, mid, 'coin', 25, 25) : this.icon(cx + 17, mid, 'coin', 0.95);
     this.coinText = clay ? this.num(cx + 37, mid, 21) : scene.add.text(cx + 37, mid, '0', count).setOrigin(0, 0.5).setDepth(HUD_DEPTH);
-    this.hover(coins.zone, cx + cw / 2, () => L('Market: buy animals, hire workers, sell (M)', `Рынок: животные, работники, погреб (${HOTKEYS.market.label})`));
+    this.hover(coins.zone, cx + cw / 2, () => L('Market: buy animals, hire workers, sell (M)', `Рынок: животные, работники, склад (${HOTKEYS.market.label})`));
     this.tagKey(cx + cw, HOTKEYS.market.label);
 
     // Hay: the price of one portion (charged when it is put down).

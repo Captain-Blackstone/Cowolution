@@ -62,6 +62,8 @@ export interface MarketOptions {
   /** Products an event wants (the shaman's milk): marked with a gold frame, and why (for the hint line). */
   marked?(product: Product): boolean;
   markedNote?(): string | null;
+  /** Where a product that auto-sell sells as it comes in is shown being sold (its counter in the top bar). */
+  autoSoldAt(product: Product): { x: number; y: number };
 }
 
 interface Slot {
@@ -84,6 +86,7 @@ interface Slot {
  * The market: buy animals, hire workers, and sell the milk and meat in storage.
  * Sell tab: each product shows its price; clicking one highlights it, a right-click
  * sells it, and "Sell all" sells everything shown (the Show: filter picks milk or meat).
+ * The Auto-sell check box sells milk and meat as soon as they reach storage (what an event is waiting for too).
  */
 export class MarketWindow {
   private readonly products: Product[] = [];
@@ -117,6 +120,10 @@ export class MarketWindow {
   private readonly sortButtons = new Map<SortKey, Phaser.GameObjects.Text>();
   /** x where the sort buttons start (they're re-laid out as their labels change). */
   private sortStartX = 0;
+  /** Auto-sell: its check box (filled when on) and the tick in it. */
+  private readonly autoSellBox: Phaser.GameObjects.Rectangle;
+  private readonly autoSellTick: Phaser.GameObjects.Graphics;
+  private autoSellOn = false;
 
   private tab: MarketTab = 'sell';
   private selected: Product | null = null;
@@ -157,7 +164,7 @@ export class MarketWindow {
       : scene.add.rectangle(LEFT + 14, TOP + 12, boardW, 34, 0x70402a).setOrigin(0);
     const dx = boardW - 92;
     this.tabButtons = {
-      sell: this.button(LEFT + 118 + dx, TOP + 16, L('Sell', 'Погреб'), () => this.showTab('sell')),
+      sell: this.button(LEFT + 118 + dx, TOP + 16, L('Sell', 'Склад'), () => this.showTab('sell')),
       animals: this.button(LEFT + 182 + dx, TOP + 16, L('Animals', 'Животные'), () => this.showTab('animals')),
       workers: this.button(LEFT + 278 + dx, TOP + 16, L('Workers', 'Работники'), () => this.showTab('workers')),
     };
@@ -183,7 +190,7 @@ export class MarketWindow {
       : null;
     if (this.lastChanceBoard) this.lastChanceNote.setFontFamily(SERIF).setColor('#f9dfbc');
     this.hint = scene.add
-      .text(LEFT + W / 2, TOP + H - 12, '', { fontFamily: FONT, fontSize: '13px', color: '#6f6653' })
+      .text(LEFT + W / 2, TOP + H - 12, '', { fontFamily: FONT, fontSize: '13px', color: '#6f6653', align: 'center' })
       .setOrigin(0.5, 1);
 
     // --- Sell tab ---
@@ -208,6 +215,22 @@ export class MarketWindow {
     label(L('Sort by:', 'Сортировка:'));
     this.sortStartX = cx;
     for (const o of SORTS) this.sortButtons.set(o.key, chip(o.label, () => this.setSort(o.key)));
+    // Auto-sell: a check box at the right end of the row (the box and its word both toggle it)
+    const autoLabel = scene.add.text(0, BODY_Y - 1, L('Auto-sell', 'Автопродажа'), { fontFamily: FONT, fontSize: '13px', color: '#3a2a22', fontStyle: 'bold' });
+    autoLabel.setX(GRID_X + GRID_W - autoLabel.width);
+    const box = 15;
+    const boxX = autoLabel.x - 6 - box;
+    this.autoSellBox = scene.add.rectangle(boxX, BODY_Y, box, box, 0xfffdf8).setOrigin(0).setStrokeStyle(2, 0x5b3a28);
+    this.autoSellTick = scene.add.graphics();
+    this.autoSellTick.lineStyle(2.5, 0xf9dfbc).beginPath().moveTo(boxX + 3.5, BODY_Y + 7.5).lineTo(boxX + 6.5, BODY_Y + 10.5).lineTo(boxX + 11.5, BODY_Y + 4).strokePath();
+    const autoHit = scene.add
+      .zone(boxX - 4, BODY_Y - 5, GRID_X + GRID_W - boxX + 8, box + 10)
+      .setOrigin(0)
+      .setInteractive({ useHandCursor: true });
+    autoHit.on('pointerdown', (p: Phaser.Input.Pointer) => p.leftButtonDown() && this.setAutoSell(!this.autoSellOn));
+    autoHit.on('pointerover', () => this.autoSellBox.setStrokeStyle(2, 0xb5532b));
+    autoHit.on('pointerout', () => this.autoSellBox.setStrokeStyle(2, 0x5b3a28));
+    controls.push(this.autoSellBox, this.autoSellTick, autoLabel, autoHit);
     this.empty = scene.add
       .text(GRID_X + (COLS * (SLOT_W + GAP)) / 2, gridY + 150, L('Nothing to sell yet.\nCollect milk in the pasture, or slaughter an animal for meat.', 'Пока нечего продавать.\nСоберите молоко на пастбище или забейте животное на мясо.'), {
         fontFamily: FONT,
@@ -359,6 +382,34 @@ export class MarketWindow {
 
   add(product: Product): void {
     this.products.push(product);
+    // with auto-sell on, it's sold as it comes in
+    if (this.autoSellOn) {
+      this.sellEverything(this.opts.autoSoldAt(product));
+      return;
+    }
+    this.opts.onProductsChange(this.products);
+    if (this.isOpen) this.refresh();
+  }
+
+  get autoSell(): boolean {
+    return this.autoSellOn;
+  }
+
+  /**
+   * Turns auto-sell on or off. Turning it on sells what is in storage now, shown at the check box (but not when a
+   * saved game is put back: `sellNow` false).
+   */
+  setAutoSell(on: boolean, sellNow = true): void {
+    this.autoSellOn = on;
+    if (on && sellNow && this.products.length > 0) this.sellEverything(this.autoSellBox.getCenter());
+    else if (this.isOpen) this.refresh();
+  }
+
+  /** Auto-sell: sells everything in storage (what an event is waiting for too), shown sold at `at`. */
+  private sellEverything(at: { x: number; y: number }): void {
+    const sold = this.products.splice(0);
+    this.selected = null;
+    this.opts.onSell(sold, at.x, at.y);
     this.opts.onProductsChange(this.products);
     if (this.isOpen) this.refresh();
   }
@@ -436,11 +487,25 @@ export class MarketWindow {
     else {
       const page = this.pages[this.tab];
       this.hint.setText(page.hint);
+      this.placeHint(null);
       page.refresh();
     }
   }
 
   // --- Internals ------------------------------------------------------------
+
+  /**
+   * Puts the hint line at the bottom: across the window, or (Sell tab, with "Sell all" at the bottom right) in the
+   * room left of the button, on two lines if it doesn't fit on one.
+   */
+  private placeHint(buttonLeft: number | null): void {
+    if (buttonLeft === null) {
+      this.hint.setX(LEFT + W / 2).setWordWrapWidth(null);
+      return;
+    }
+    const room = buttonLeft - 16 - GRID_X;
+    this.hint.setX(GRID_X + room / 2).setWordWrapWidth(room);
+  }
 
   private showTab(tab: MarketTab): void {
     if (this.lastChance) tab = 'sell'; // last chance: selling only
@@ -594,7 +659,8 @@ export class MarketWindow {
 
   private refreshSell(): void {
     const note = this.opts.markedNote?.();
-    this.hint.setText(L(`Right-click an item to sell it${note ? ` · ${note}` : ''}`, `ПКМ (правая кнопка мыши) по товару — продать${note ? ` · ${note}` : ''}`));
+    const how = L('Right-click an item to sell it', 'ПКМ (правая кнопка мыши) по товару — продать');
+    this.hint.setText(note ? `${how} · ${note}` : how);
     this.refreshLastChance();
     const visible = this.visibleProducts();
     if (this.selected && !visible.includes(this.selected)) this.selected = null;
@@ -609,6 +675,9 @@ export class MarketWindow {
         ),
       )
       .setVisible(visible.length > 0);
+    this.placeHint(this.sellAllButton.visible ? this.sellAllButton.x - this.sellAllButton.width : null);
+    // too long for one line beside "Sell all": the note (the shaman's) goes on a line of its own
+    if (note && this.hint.getWrappedText().length > 1) this.hint.setText(`${how}\n${note}`);
     for (const [key, b] of this.filterButtons) this.styleChip(b, key === this.filter);
     let sx = this.sortStartX;
     for (const o of SORTS) {
@@ -618,10 +687,14 @@ export class MarketWindow {
       this.styleChip(b, active);
       sx += b.width + 4;
     }
+    this.autoSellBox.setFillStyle(this.autoSellOn ? 0x5b3a28 : 0xfffdf8);
+    this.autoSellTick.setVisible(this.autoSellOn);
     this.empty
       .setText(
         this.products.length === 0
-          ? L('Nothing to sell yet.\nCollect milk in the pasture, or slaughter an animal for meat.', 'Пока нечего продавать.\nСоберите молоко на пастбище или забейте животное на мясо.')
+          ? this.autoSellOn
+            ? L('Auto-sell is on: milk and meat are sold as soon as they reach storage.', 'Автопродажа включена: молоко и мясо продаются, как только попадают на склад.')
+            : L('Nothing to sell yet.\nCollect milk in the pasture, or slaughter an animal for meat.', 'Пока нечего продавать.\nСоберите молоко на пастбище или забейте животное на мясо.')
           : L(`No ${this.filter} in storage.`, `На складе нет ${this.filter === 'milk' ? 'молока' : 'мяса'}.`),
       )
       .setVisible(visible.length === 0);

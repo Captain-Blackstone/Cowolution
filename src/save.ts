@@ -86,6 +86,8 @@ export interface SaveData {
   readonly stillbornGuesses?: [string, StillbornGuess][];
   readonly milkRecords: MilkProduct[];
   readonly products: Product[];
+  /** The storage's Auto-sell check box (missing in older saves: off). */
+  readonly autoSell?: boolean;
   readonly bottles: { x: number; y: number; milk: MilkProduct }[];
   readonly food: { x: number; y: number; area: Area; remaining: number }[];
   readonly fences: FenceSegment[];

@@ -597,6 +597,11 @@ export class GameScene extends Phaser.Scene {
       // the shaman's milk: marked in storage while he waits for it
       marked: (p) => this.farmEvents?.current?.status === 'running' && (this.farmEvents.current.delivery?.wants(p) ?? false),
       markedNote: () => (this.farmEvents?.current?.status === 'running' && this.farmEvents.current.delivery ? L('gold = for the shaman', 'золотые — для шамана') : null),
+      // auto-sell: the coins come out just under the product's counter in the top bar
+      autoSoldAt: (p) => {
+        const icon = p.kind === 'milk' ? this.hud.milkIcon : this.hud.meatIcon;
+        return { x: icon.x, y: icon.y + 44 };
+      },
       animals: {
         offers: () => this.offers,
         daysUntilNewOffers: () => OFFER_DAYS - ((dateAt(this.gameTime).day - 1) % OFFER_DAYS),
@@ -1251,6 +1256,7 @@ export class GameScene extends Phaser.Scene {
       stillbornGuesses: this.officeStillborns.export(),
       milkRecords: this.milkRecords.all(),
       products: [...this.market.stock],
+      autoSell: this.market.autoSell,
       bottles: (this.bottles.getChildren() as MilkBottle[]).filter((b) => b.active).map((b) => ({ x: b.x, y: b.y, milk: b.milk })),
       food: this.foodPiles.filter((p) => p.active && !p.isEmpty).map((p) => ({ x: p.x, y: p.y, area: p.area, remaining: p.remaining })),
       fences: [...this.fences.all],
@@ -1326,6 +1332,8 @@ export class GameScene extends Phaser.Scene {
     this.officeStillborns.import(s.stillbornGuesses ?? []);
     for (const m of s.milkRecords) this.milkRecords.record(m);
     for (const p of s.products) this.market.add(p);
+    // (after the products, so putting them back doesn't sell them)
+    this.market.setAutoSell(s.autoSell ?? false, false);
     for (const b of s.bottles) this.bottles.add(new MilkBottle(this, b.x, b.y, b.milk, (bottle) => this.collectMilk(bottle)));
     for (const f of s.food) {
       const pile = new FoodPile(this, f.x, f.y, FOODS[0], f.area);
@@ -1643,10 +1651,10 @@ export class GameScene extends Phaser.Scene {
         noBack: true,
       },
       {
-        title: L('Open the storage', 'Откройте погреб'),
+        title: L('Open the storage', 'Откройте склад'),
         text: L(
           'Collected milk goes to your storage — the milk and meat counter, top left. Open it.',
-          'Собранное молоко попадает в погреб — это счётчик молока и мяса слева вверху. Откройте его.',
+          'Собранное молоко попадает на склад — это счётчик молока и мяса слева вверху. Откройте его.',
         ),
         target: () => this.hud.bounds('milk'),
         done: () => this.market.isOpen,
@@ -1655,9 +1663,9 @@ export class GameScene extends Phaser.Scene {
         title: L('Sell your milk', 'Продайте молоко'),
         text: () =>
           !this.market.isOpen
-            ? L('Open Storage (click your coins).', 'Откройте погреб (нажмите на монеты).')
+            ? L('Open Storage (click your coins).', 'Откройте склад (нажмите на монеты).')
             : this.market.currentTab !== 'sell'
-              ? L('Go to the Sell tab.', 'Перейдите на вкладку «Погреб».')
+              ? L('Go to the Sell tab.', 'Перейдите на вкладку «Склад».')
               : L(
                   'Press Sell all. (You can also right-click a single carton to sell just that one.)',
                   'Нажмите «Продать всё». Можно и продать одну упаковку: нажмите на неё ПКМ (правая кнопка мыши).',
@@ -2040,7 +2048,7 @@ export class GameScene extends Phaser.Scene {
           this.slaughterMode
             ? L(
                 'Now click an animal to slaughter it. Its meat goes to your storage, and you learn its meat quality.',
-                'Теперь нажмите на животное, чтобы его забить. Мясо отправится в погреб, а вы узнаете его качество.',
+                'Теперь нажмите на животное, чтобы его забить. Мясо отправится на склад, а вы узнаете его качество.',
               )
             : L(
                 `The axe slaughters an animal for meat — the only way to learn its meat quality. Click the axe button (or press <kbd>${HOTKEYS.slaughter.label}</kbd>).`,
@@ -3127,10 +3135,10 @@ export class GameScene extends Phaser.Scene {
       {
         key: 'meatQuality',
         affects: 'meatQuality',
-        label: L('Meat marbling', 'Мраморность мяса'),
+        label: L('Meat quality', 'Качество мяса'),
         unit: L('marbling score', 'балл мраморности'),
         values: meat,
-        howToGet: L('Marbling is seen when an animal is slaughtered.', 'Мраморность видно, когда животное забивают.'),
+        howToGet: L('Meat quality is seen when an animal is slaughtered.', 'Качество мяса видно, когда животное забивают.'),
       },
     ];
   }
